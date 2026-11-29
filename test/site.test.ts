@@ -302,6 +302,11 @@ describe("検索語ごとのページ: リンクと公開まわり", () => {
     assert.equal(locs.length, 16);
     assert.equal(locs[0], SITE_URL);
     assert.match(site.get("robots.txt") ?? "", new RegExp(`^Sitemap: ${SITE_URL}sitemap\\.xml$`, "m"));
+    // テキスト形式のサイトマップ: sitemap.xml と同じ URL を、1 行に 1 つ（ほかの文字を入れない）
+    const text = site.get("sitemap.txt") ?? "";
+    assert.deepEqual(text.trimEnd().split("\n"), locs);
+    assert.ok(text.endsWith("\n") && !/[<>\s]/.test(text.replace(/\n/g, "")));
+    assert.match(site.get("robots.txt") ?? "", new RegExp(`^Sitemap: ${SITE_URL}sitemap\\.txt$`, "m"));
     // canonical は sitemap の URL と同じ
     for (const [path, html] of pages) {
       assert.ok(html.includes(`<link rel="canonical" href="${SITE_URL}${path.replace("index.html", "")}">`), path);

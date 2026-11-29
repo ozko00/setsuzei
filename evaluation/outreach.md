@@ -129,3 +129,31 @@ npm のキーワード指定の検索（点検後に測った。点検前は該�
 - 自由入力の検索の順位は、npm も GitHub も変わらなかった。npm の自由入力は人気（ダウンロード数など）の重みが大きく、GitHub の best match はスター数の多いものが上に来るので、スター 0・ダウンロード 0 のうちは最下位に近い。説明やキーワードで変えられるのは「検索に一致するかどうか」と、キーワードで絞った検索での位置。
 - npm は説明を 255 文字で切る（0.6.1 の説明は末尾が切れた。リポジトリでは 235 文字に縮めたので、次の公開から直る）。
 - GitHub では、トピックと説明の語が検索に使われる。「calculator」「finance」と、日本語の「ふるさと納税」「確定申告」が説明・トピックにないので、その語の検索に一致しない。
+
+## Search Console: sitemap.xml が「取得できませんでした」（2026-11-29 に調査）
+
+状況（オーナーの確認）: URL プレフィックスのプロパティ `https://ozko00.github.io/setsuzei/` で、`sitemap.xml` が 11-26・11-27 の 2 回とも「取得できませんでした」、検出ページ数 0。トップページはインデックス済み、説明ページ（例: `/furusato-nozei-freelance/`）は「URL が Google に認識されていません」。
+
+### 確かめたこと（手元から）
+
+- `sitemap.xml`: 200、`content-type: application/xml`、1,936 バイト、UTF-8（BOM なし）、`xmllint` で整形式。名前空間は `http://www.sitemaps.org/schemas/sitemap/0.9`、`lastmod` は `2026-11-28`（W3C Datetime の日付だけの形）。URL は 16 件で、すべて `https://ozko00.github.io/setsuzei/` の下・末尾スラッシュつき・それぞれ 200（Googlebot の User-Agent でも同じ）。
+- ページ側: `noindex` の指定や `X-Robots-Tag` はない。`canonical` は自分自身。スラッシュなしの URL は 301 でスラッシュつきへ。
+- `robots.txt`: Google が読むのはホスト直下の `https://ozko00.github.io/robots.txt` だけで、これは 404（`ozko00.github.io` のリポジトリがない）。404 は「制限なし」と扱われるのでブロックの原因にはならないが、`/setsuzei/robots.txt` の `Sitemap:` 行は Google には使われない。
+- 見つけてもらう経路: トップ（日本語）から説明ページ 7 枚と英語版へ、英語版のトップから英語の説明ページ 7 枚と日本語版へ、JavaScript を使わない通常の `<a>` のリンクがある。説明ページどうしも「ほかの計算」でつながり、日英は `hreflang` とリンクで結んでいる。GitHub の README（日本語）から日本語の説明ページ 7 枚へ、README（英語）から英語の説明ページ 7 枚へリンクしている。
+
+### 公式の説明と、ほかの事例
+
+- Google の [Sitemaps レポートのヘルプ](https://support.google.com/webmasters/answer/7451001?hl=en): 「取得できませんでした」の原因として、robots.txt によるブロック、手動による対策、404、一時的なサーバーエラー、サイトマップへのクロールの需要が低いこと、を挙げる。対処は、URL 検査でサイトマップの URL を調べ「クロールを許可: はい」「ページの取得: 成功」になるかを見て、直したうえで再送信。取得に失敗しても数日は取得を試み続ける。
+- Google の [サイトマップの作成と送信](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap): サイトマップの送信は「ヒント」で、取得や利用は保証されない。テキスト形式（1 行に 1 URL、拡張子 `.txt`）も使える。Search Console から送信すれば、サイトマップの置き場所の下でなくてもよい。
+- github.io のサブパスで、有効なサイトマップが「取得できませんでした」のままになる報告は多い（例: [chirpy #2658](https://github.com/cotes2020/jekyll-theme-chirpy/issues/2658)、[GitHub community #149884](https://github.com/orgs/community/discussions/149884)、[Hugo のフォーラム](https://discourse.gohugo.io/t/unable-to-submit-sitemap-xml-feed-xml-to-google-search-console-for-my-hugo-generated-site-couldn-t-fetch/56346)）。Google の公式な説明は見つからなかった。報告されている対処は、数日待つ、URL 検査でサイトマップやページを直接調べる、別の URL・別の形式で送信する、独自ドメインに移す、で、どれも確実ではない。
+
+結論: ファイルとページの側に、取得できない原因は見つからなかった。公式の原因のうち当てはまりうるのは「クロールの需要が低い」（新しいサイト）で、github.io での既知の事例と同じ状態とみられる。直すものはないが、別の形式の `sitemap.txt` を併置した（中身は sitemap.xml と同じ 16 URL。テストで一致を確かめる）。
+
+### オーナーの手順（Search Console）
+
+1. **URL 検査でサイトマップを確かめる**: 上の検索欄に `https://ozko00.github.io/setsuzei/sitemap.xml` を入れる → 「公開 URL をテスト」→ 「クロールを許可: はい」「ページの取得: 成功」になるかを見る（公式の対処）。失敗なら、その表示をそのまま知らせてください。
+2. **テキスト形式のサイトマップを足す**: 左の「サイトマップ」→「新しいサイトマップの追加」に `sitemap.txt` と入れて「送信」。`sitemap.xml` はそのまま残す（削除して送り直す必要はない）。
+3. **説明ページを URL 検査で依頼する**: 1 日に依頼できる数には上限があるので、残りのページを数日に分けて「インデックス登録をリクエスト」する（日本語の説明ページ 7 枚と英語版のトップを優先）。
+4. **数日待って確かめる**: 「サイトマップ」の状態と「ページ」（インデックス作成）のレポートを、1 週間ほどあとに見る。
+
+それでも取得できないときの選択肢（オーナーの判断）: (a) `ozko00/ozko00.github.io` のリポジトリを作り、ホスト直下に `robots.txt`（`Sitemap:` 行）を置く。ホスト直下のサイトができることになる。(b) 独自ドメインに移す（報告では、移すと取得できた例が多い）。
