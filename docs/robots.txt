@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://ozko00.github.io/setsuzei/sitemap.xml
+Sitemap: https://ozko00.github.io/setsuzei/sitemap.txt

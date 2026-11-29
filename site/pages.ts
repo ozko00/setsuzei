@@ -1122,7 +1122,12 @@ export function renderSite(): Map<string, string> {
   const files = new Map<string, string>();
   for (const p of pages) files.set(`${p.slug}/index.html`, renderPage(p, pages));
   files.set("sitemap.xml", sitemap());
-  files.set("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\n`);
+  // 同じ URL の一覧をテキスト形式でも置く（1 行に 1 URL。Google の「テキスト形式のサイトマップ」）。
+  // Search Console で sitemap.xml が「取得できませんでした」のままのときに、別の URL・別の形式で送信して試せるように
+  files.set("sitemap.txt", `${siteUrls().join("\n")}\n`);
+  // 注意: Google が読む robots.txt はホスト直下（https://ozko00.github.io/robots.txt）だけで、このファイルは読まれない。
+  // ほかのクローラーや人が sitemap の場所を知るための目印として置いている
+  files.set("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}sitemap.xml\nSitemap: ${SITE_URL}sitemap.txt\n`);
   return files;
 }
 
