@@ -66,6 +66,7 @@ export const SRC = {
   ],
   kyosaiFee: ["中小機構 小規模企業共済の掛金", "https://kyosai-web.smrj.go.jp/customer/skyosai/installment/index.html"],
   kyosaiEntry: ["中小機構 小規模企業共済の加入資格", "https://kyosai-web.smrj.go.jp/skyosai/entry/index_02.html"],
+  spouse: ["国税庁 No.1191 配偶者控除", "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1191.htm"],
   salaryDeduction: ["国税庁 No.1410 給与所得控除", "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1410.htm"],
   localTax202604: [
     "e-Gov 地方税法（令和8年4月1日施行の条文）",
@@ -276,6 +277,88 @@ export function yearCell(c: FurusatoComparison): string {
   return `${limit(c.previous.limit)} → ${limit(c.current.limit)}（${sign}${yen(Math.abs(c.difference))}）`;
 }
 
+// ---------------------------------------------------------------------------
+// 早見表（令和 8 年分の上限の目安、iDeCo を上限まで拠出したときの節税額）と、同じ数字を出すコマンド
+// ---------------------------------------------------------------------------
+
+/** 早見表に載せる給与収入 */
+export const QUICK_SALARIES = [
+  3_000_000, 3_500_000, 4_000_000, 4_500_000, 5_000_000, 5_500_000, 6_000_000, 6_500_000, 7_000_000, 7_500_000, 8_000_000, 8_500_000,
+  9_000_000, 9_500_000, 10_000_000, 12_000_000, 15_000_000, 20_000_000, 25_000_000,
+] as const;
+
+/** 早見表の家族構成。flags は、同じ入力を CLI で指定するときのフラグ */
+export const QUICK_FAMILIES = [
+  { key: "single", label: "独身または共働き", input: {}, flags: [] },
+  { key: "couple", label: "夫婦（配偶者に所得なし）", input: { spouse: { income: 0 } }, flags: [["spouse-income", 0]] },
+  { key: "workingChild", label: "共働き + 高校生の子 1 人", input: { dependents: { general: 1 } }, flags: [["dependents", 1]] },
+  {
+    key: "coupleChild",
+    label: "夫婦（配偶者に所得なし）+ 高校生の子 1 人",
+    input: { spouse: { income: 0 }, dependents: { general: 1 } },
+    flags: [
+      ["spouse-income", 0],
+      ["dependents", 1],
+    ],
+  },
+] as const satisfies readonly { key: string; label: string; input: TaxInput; flags: readonly (readonly [string, number])[] }[];
+
+/** 令和 8 年分の上限の目安（給与収入 × 家族構成）。前提は比較表と同じ（社会保険料は給与収入の 15%） */
+export function furusatoQuickRows(): { salary: number; limits: number[] }[] {
+  return QUICK_SALARIES.map((salary) => ({
+    salary,
+    limits: QUICK_FAMILIES.map((f) => calculate(yearSalaryInput(salary, f.input)).measures.furusato.limit),
+  }));
+}
+
+/** iDeCo を上限（月 68,000 円 × 12 か月）まで拠出したときの、所得別の節税額の内訳 */
+export function idecoFullRows(): { income: number; incomeTax: number; residentTax: number; total: number; percent: string }[] {
+  return EXAMPLE_INCOMES.map((income) => {
+    const { saving } = example(income, { idecoAdditional: IDECO_FULL }).measures.ideco;
+    return {
+      income,
+      incomeTax: saving.incomeTax,
+      residentTax: saving.residentTax,
+      total: saving.total,
+      percent: `${Math.round((saving.total / IDECO_FULL) * 1000) / 10}%`,
+    };
+  });
+}
+
+/** CLI のコマンドの例。金額は日本語版では「500万」、英語版では数字だけで書く */
+export type CommandFlag = readonly [flag: string, value: number | string];
+
+export function commandLine(flags: readonly CommandFlag[], locale: "ja" | "en" = "ja"): string {
+  const value = (v: number | string): string =>
+    typeof v === "string" ? v : locale === "ja" && v >= MAN ? `${v / MAN}万` : String(v);
+  return `npx setsuzei ${flags.map(([flag, v]) => `--${flag} ${value(v)}`).join(" ")}`;
+}
+
+/** 早見表の「給与収入 500 万円」の行を出すコマンド（家族構成ごと）と、その結果 */
+export function furusatoCommands(): { key: string; label: string; flags: CommandFlag[]; limit: number }[] {
+  const salary = 5_000_000;
+  return QUICK_FAMILIES.map((f) => ({
+    key: f.key,
+    label: f.label,
+    flags: [["salary", salary], ["social-insurance", (salary * EXAMPLE_SOCIAL_INSURANCE_PERCENT) / 100], ...f.flags],
+    limit: calculate(yearSalaryInput(salary, f.input)).measures.furusato.limit,
+  }));
+}
+
+/** iDeCo の表の「所得 500 万円」の行を出すコマンドと、その結果 */
+export function idecoCommand(): { flags: CommandFlag[]; saving: number } {
+  const income = 5_000_000;
+  return {
+    flags: [
+      ["revenue", income],
+      ["blue", "65"],
+      ["social-insurance", (income * EXAMPLE_SOCIAL_INSURANCE_PERCENT) / 100],
+      ["ideco-add", IDECO_FULL],
+    ],
+    saving: example(income, { idecoAdditional: IDECO_FULL }).measures.ideco.saving.total,
+  };
+}
+
 const scanRangeText = (scan: YearScan): string =>
   scan.ranges.map((r) => `${man(r.from)}〜${man(r.to)}（最大 ${yen(r.maxDrop)}）`).join("、");
 
@@ -333,6 +416,8 @@ interface PageDef {
   readonly h1: string;
   readonly description: string;
   readonly lead: string;
+  /** 冒頭に置く結論（HTML）。誰がいくらまで、を先に書く */
+  readonly answer?: string;
   /** 計算機に足す入力欄（共通の 4 欄のあとに並べる） */
   readonly extraFields: string;
   readonly formula: string;
@@ -370,6 +455,9 @@ function buildPages(): PageDef[] {
   const kyosaiFull500 = kyosai500.savings[kyosai500.savings.length - 1] ?? 0;
   // 所得 0（課税所得なし）の例
   const lowIncome = example(1_200_000, { idecoAdditional: IDECO_FULL });
+  const idecoFull = idecoFullRows();
+  const idecoFullAt = (income: number): number => idecoFull.find((r) => r.income === income)?.total ?? 0;
+  const idecoCmd = idecoCommand();
 
   return [
     {
@@ -433,8 +521,9 @@ function buildPages(): PageDef[] {
       title: "iDeCo の節税額シミュレーション（個人事業主・フリーランス）令和8年分 ｜ setsuzei",
       h1: "iDeCo の節税額をシミュレーションする（個人事業主・フリーランス）",
       description:
-        "iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。所得税と住民税の両方を、令和8年分の税率と基礎控除で計算。年末までの残り枠でいくら減るかがわかります。入力は送信しません。",
-      lead: `個人事業主（国民年金の第1号被保険者）の iDeCo の掛金は、月額 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）が上限です。掛金は全額が所得控除になるので、売上と経費を入れると、所得税と住民税がいくら減るかを出します。`,
+        `iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。掛金の上限は月 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）。上限まで拠出したときの所得別の節税額の早見表つき。所得税と住民税を令和8年分の税率と基礎控除で計算します。入力は送信しません。`,
+      answer: `<strong>個人事業主・フリーランス（国民年金の第1号被保険者）の iDeCo の掛金は、月 5,000 円から月 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）までです。</strong>上限まで 12 か月拠出すると、所得税と住民税が合わせて、所得 300 万円で年 ${yen(idecoFullAt(3_000_000))}、500 万円で年 ${yen(idecoFullAt(5_000_000))}、800 万円で年 ${yen(idecoFullAt(8_000_000))} 減ります（<a href="#quick">下の早見表</a>の前提）。`,
+      lead: "掛金は全額が所得控除になります。売上と経費を入れると、あなたの所得で所得税と住民税がいくら減るかを出します。",
       extraFields: [
         field("ideco-paid", "iDeCo の掛金（支払済み・支払予定）", "年末までの拠出見込み", "例: 27.6万"),
         field("ideco-add", "年内に追加で拠出できる額", "空欄なら年間上限までの残り枠（税額が減らなくなる額まで）。年内に増やせるかは加入先に確認"),
@@ -456,8 +545,28 @@ function buildPages(): PageDef[] {
           "所得・掛金別の iDeCo の節税額（年額。所得税 + 住民税。令和8年分）",
           ["所得（売上 − 経費）", "所得税率", ...IDECO_MONTHLY.map((m) => `月 ${yen(m)}`)],
           ideco.map((r) => [man(r.income), `${r.ratePercent}%`, ...r.savings.map(yen)]),
-        ) + `\n  <p class="note">${esc(EXAMPLE_NOTE)} 掛金は 12 か月分を拠出した場合の額です。</p>`,
+        ) +
+        `\n  <p class="note">${esc(EXAMPLE_NOTE)} 掛金は 12 か月分を拠出した場合の額です。</p>\n  ` +
+        `<h3 id="quick">早見表: 上限まで拠出したときの節税額</h3>\n  ` +
+        table(
+          `所得別: iDeCo を上限（月 ${yen(idecoLimitMonthly)}・年 ${man(IDECO_FULL)}）まで拠出したときの節税額（年額。令和8年分）`,
+          ["所得（売上 − 経費）", "掛金の上限（年額）", "所得税が減る額", "住民税が減る額", "合計", "掛金に対する割合"],
+          idecoFull.map((r) => [man(r.income), yen(IDECO_FULL), yen(r.incomeTax), yen(r.residentTax), yen(r.total), r.percent]),
+        ) +
+        `\n  <p class="note">前提は上の表と同じです。掛金の上限は、国民年金基金などの掛金と合わせた額です（${link("idecoMhlw")}）。「掛金に対する割合」は、減る税額の合計 ÷ 掛金 ${yen(IDECO_FULL)} です。所得税は令和8年分、住民税は令和9年度の分が減ります。</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。所得 500 万円の行は、次のコマンドの「iDeCo」の「その場合に減る税額」です。</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(idecoCmd.flags))}</code> → ${yen(idecoCmd.saving)}</li>
+  </ul>`,
       faqs: [
+        {
+          q: "個人事業主の iDeCo の掛金の上限はいくらですか？",
+          a: `国民年金の第1号被保険者（個人事業主・フリーランスなど）は、月額 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）です。国民年金基金などの掛金と合わせた上限で、2026 年 12 月分の掛金（2027 年 1 月の引落し）からは月額 75,000 円に上がります（${link("idecoMhlw")}、${link("idecoNotice")}）。掛金は月 5,000 円以上、1,000 円単位で決めます（${link("idecoStructure")}）。令和8年分（2026 年 1〜12 月に納付する掛金）の控除は、月額 ${yen(idecoLimitMonthly)} で計算します。`,
+        },
+        {
+          q: "国民年金の保険料を免除されていても、iDeCo に加入できますか？",
+          a: `原則として加入できません。国民年金保険料の納付を免除されている人（一部免除を含む）は、iDeCo の加入対象から外れます。ただし、障害基礎年金を受給している人や、産前産後期間・育児期間の保険料を免除されている人などは加入できます（${link("idecoStructure")}）。この計算機は、加入資格の判定はしません。`,
+        },
         {
           q: "個人事業主の iDeCo は、いくら節税になりますか？",
           a: `所得と掛金で決まります。上の表の前提で所得 500 万円の場合、上限の月 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）を拠出すると、所得税と住民税を合わせて年 ${yen(idecoFull500)} 減ります。iDeCo の資産は基本的に 60 歳にならないと引き出せず（${link("idecoSite")}）、口座の手数料がかかり、受け取るときには課税の対象になります（${link("idecoGuide")}、${link("idecoMerit")}）。手元の資金と相談して決めてください。`,
@@ -753,6 +862,10 @@ function filingPage(): PageDef {
 
 const pct = (per100k: number): string => `${per100k / 1_000}%`;
 
+/** よくある質問で引く例: iDeCo の掛金（月 23,000 円 × 12）と、その他の所得控除の額 */
+export const FURUSATO_FAQ_IDECO = 276_000;
+export const FURUSATO_FAQ_OTHER = 100_000;
+
 /** 上限まで（または指定した額を）寄附したときの自己負担: 寄附額 − 減る税額（令和 8 年分の計算） */
 export function yearOutOfPocket(input: TaxInput, donation: number): number {
   const before = calculate(input).baseline.totalTax;
@@ -789,6 +902,11 @@ function furusatoYearPage(): PageDef {
   }
   const scanNote = `給与収入（フリーランスは所得）${man(YEAR_SCAN.from)}〜${man(YEAR_SCAN.to)}を ${man(YEAR_SCAN.step)}きざみで計算した ${String(single.total).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} 通りの内訳です。社会保険料は収入（所得）の ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% と仮定しています。`;
   const count = (n: number): string => `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} 通り`;
+  const quick = furusatoQuickRows();
+  const quickAt = (salary: number): number => quick.find((r) => r.salary === salary)?.limits[0] ?? 0;
+  const commands = furusatoCommands();
+  const withIdeco = calculate({ ...input500, idecoPaid: FURUSATO_FAQ_IDECO }).measures.furusato.limit;
+  const withOther = calculate({ ...input500, otherDeductions: FURUSATO_FAQ_OTHER }).measures.furusato.limit;
 
   return {
     slug: "furusato-nozei-jogen-reiwa8",
@@ -797,7 +915,8 @@ function furusatoYearPage(): PageDef {
     title: "ふるさと納税の上限は令和8年分で下がる？ 令和7年分と比べる計算機（基礎控除の引上げ） ｜ setsuzei",
     h1: "ふるさと納税の上限は令和8年分で下がる？ 基礎控除の引上げの影響を令和7年分と比べる",
     description:
-      "ふるさと納税の上限の目安を、令和7年分と令和8年分（2026年の寄附）で比べます。基礎控除の引上げで上限が下がるのは一部の所得帯だけで、多くの人は変わりません。年収別の比較表と、条文にもとづく理由を載せています。入力は送信しません。",
+      "ふるさと納税の上限の目安を、令和8年分（2026年の寄附）の年収・家族構成別の早見表と、令和7年分との比較で示します。基礎控除の引上げで上限が下がるのは一部の所得帯だけで、多くの人は変わりません。条文にもとづく理由も載せています。入力は送信しません。",
+    answer: `<strong>令和8年分（2026年1〜12月の寄附）のふるさと納税の上限の目安は、給与収入 300 万円・独身で ${yen(quickAt(3_000_000))}、500 万円で ${yen(quickAt(5_000_000))}、700 万円で ${yen(quickAt(7_000_000))}、1,000 万円で ${yen(quickAt(10_000_000))} です。</strong>社会保険料を給与収入の ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% とした場合の額で、配偶者や扶養親族がいると下がります（<a href="#quick">家族構成別の早見表</a>）。`,
     lead: `令和8年分（2026年中の寄附）は、所得税の基礎控除の引上げにより、一部の所得帯で上限の目安が令和7年分より下がります。多くの人は変わらず、同じ収入で上がる人はいません。たとえば給与収入 500 万円・独身は ${yen(p.limit)} → ${yen(c.limit)}、600 万円・独身は ${yen(c600.current.limit)} のままです（社会保険料 ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% の前提）。収入を入れると、両方の年分の上限と、変わる理由を出します。`,
     extraFields: "",
     form: `<fieldset>
@@ -872,6 +991,18 @@ function furusatoYearPage(): PageDef {
   </ul>`,
     examplesTitle: "年収別の比較表",
     examples:
+      `<h3 id="quick">令和8年分の早見表（給与収入・家族構成別）</h3>\n  ` +
+      table(
+        "給与収入・家族構成別のふるさと納税の上限の目安（令和8年分・2026年中の寄附）",
+        ["給与収入", ...QUICK_FAMILIES.map((x) => x.label)],
+        quick.map((r) => [man(r.salary), ...r.limits.map(yen)]),
+      ) +
+      `\n  <p class="note">表の前提: 給与収入のみ、社会保険料は給与収入の ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% と仮定、ほかの所得控除（iDeCo・医療費控除など）なし、確定申告をする場合の目安（1,000 円未満切り捨て）。「共働き」は配偶者控除・配偶者特別控除を受けない場合、「高校生」は 16〜18 歳の扶養親族です。合計所得金額が 1,000 万円を超える人は配偶者控除を受けられないので（${link("spouse")}）、給与収入 1,200 万円以上の行は、配偶者がいても独身と同じ額です。自己負担が 2,000 円で済むのは、住民税の特例分が所得割額の 2 割に収まる寄附額までです（${link("furusatoMic")}）。</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。給与収入 500 万円の行は、次のコマンドの「控除上限額の目安（年間）」です。</p>
+  <ul class="commands">
+    ${commands.map((x) => `<li>${esc(x.label)}: <code>${esc(commandLine(x.flags))}</code> → ${yen(x.limit)}</li>`).join("\n    ")}
+  </ul>
+  <h3>令和7年分との比較</h3>\n  ` +
       table(
         "給与収入別のふるさと納税の上限の目安（令和7年分 → 令和8年分）",
         ["給与収入", ...YEAR_FAMILIES.map((f) => f.label)],
@@ -894,6 +1025,14 @@ function furusatoYearPage(): PageDef {
       ) +
       `\n  <p class="note">${esc(scanNote)}範囲は社会保険料や控除の額で前後するので、自分の数字は上の計算機で確かめてください。高い収入の範囲は幅が狭い代わりに、下がり幅が大きくなります。</p>`,
     faqs: [
+      {
+        q: "令和8年分（2026年）のふるさと納税の上限は、年収別にいくらですか？",
+        a: `給与収入のみ・独身（または共働き）・社会保険料 ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% の前提で、給与収入 ${[3_000_000, 4_000_000, 5_000_000, 6_000_000, 7_000_000, 8_000_000, 10_000_000].map((s) => `${man(s)}は ${yen(quickAt(s))}`).join("、")} が目安です。配偶者控除や扶養控除を受けると下がります（上の早見表）。自己負担が 2,000 円で済むのは、住民税の特例分が所得割額の 2 割に収まる寄附額までで、超えた分は自己負担になります（${link("furusatoMic")}）。`,
+      },
+      {
+        q: "iDeCo や医療費控除があると、上限はいくら下がりますか？",
+        a: `所得控除が増えると住民税の所得割額が減るので、上限の目安も下がります。給与収入 500 万円・独身（社会保険料 75 万円）の例で、控除がなければ ${yen(c.limit)}、iDeCo の掛金が年 ${yen(FURUSATO_FAQ_IDECO)}（月 23,000 円）あると ${yen(withIdeco)}、医療費控除などの所得控除が ${man(FURUSATO_FAQ_OTHER)}あると ${yen(withOther)} です（どれも令和8年分のこの計算機の結果）。早見表は控除のない場合の額なので、控除がある人は上の計算機に入れて確かめてください。住宅ローン控除などの税額控除は、この計算機では扱いません。`,
+      },
       {
         q: "令和8年分は、全員のふるさと納税の上限が下がるのですか？",
         a: `いいえ。下がるのは一部の所得帯だけです。給与収入のみ・独身・社会保険料 ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% の前提で、給与収入 ${man(YEAR_SCAN.from)}〜${man(YEAR_SCAN.to)}を ${man(YEAR_SCAN.step)}きざみで計算すると、${count(single.total)}のうち下がるのは ${count(single.lower)}、変わらないのは ${count(single.same)}、上がるのは ${count(single.higher)}でした。たとえば給与収入 600 万円・独身は ${yen(c600.previous.limit)} のままです。`,
@@ -923,8 +1062,22 @@ function furusatoYearPage(): PageDef {
         a: `2026年1月1日から12月31日までの寄附が令和8年分で、令和8年分の所得税と令和9年度の住民税から控除されます。基礎控除の引上げは令和8年12月1日施行ですが、令和8年分の所得税の全体に適用されます（${link("kaisei")}、${link("basic")}）。`,
       },
     ],
-    sources: ["localTax202604", "mofKaisetsu", "basic", "salaryDeduction", "incomeTaxLaw", "furusatoMic", "kaisei", "nerima", "ikoma", "rate", "resident"],
+    sources: ["localTax202604", "mofKaisetsu", "basic", "salaryDeduction", "spouse", "incomeTaxLaw", "furusatoMic", "kaisei", "nerima", "ikoma", "rate", "resident"],
   };
+}
+
+/** あとから見直したページの日付（ここにないページは LAST_REVIEWED）。日本語版と英語版で同じ */
+const REVIEWED: Partial<Record<PageKind, string>> = {
+  ideco: "2026-12-04",
+  "furusato-year": "2026-12-04",
+};
+
+export const reviewedOn = (kind: PageKind): string => REVIEWED[kind] ?? LAST_REVIEWED;
+
+/** sitemap の lastmod: その URL のページを最後に見直した日 */
+function lastmodOf(url: string): string {
+  const kind = PAGE_KINDS.find((k) => url === `${SITE_URL}${JA_SLUG[k]}/` || url === `${SITE_URL}en/${EN_SLUG[k]}/`);
+  return kind ? reviewedOn(kind) : LAST_REVIEWED;
 }
 
 const KIND_LABEL: Record<PageKind, string> = {
@@ -1037,7 +1190,7 @@ ${jsonLd(breadcrumbLd)}
   <p class="brand"><a href="../"><span class="mark" aria-hidden="true">税</span></a><a href="../">setsuzei</a><span class="tag">令和8年分・概算</span><a class="lang" href="../en/${EN_SLUG[p.kind]}/" lang="en" hreflang="en">English</a></p>
   <p class="crumbs"><a href="../">年内にやることをまとめて計算</a> › ${esc(KIND_LABEL[p.kind])}</p>
   <h1>${esc(p.h1)}</h1>
-  <p class="lead">${esc(p.lead)}</p>
+  ${p.answer ? `<p class="answer">${p.answer}</p>\n  ` : ""}<p class="lead">${esc(p.lead)}</p>
   <p class="privacy">令和8年分（2026年分）の概算です。入力した内容はこのページの中だけで計算し、どこにも送信・保存しません。</p>
 </header>
 
@@ -1079,7 +1232,7 @@ ${jsonLd(breadcrumbLd)}
   <ul class="sources">
     ${p.sources.map((key) => `<li>${link(key)}</li>`).join("\n    ")}
   </ul>
-  <p class="note">数値はすべて一次情報で確かめ、<a href="${REPO_URL}/blob/main/src/data/2026.ts" rel="noopener">出典の URL を付けたデータファイル</a>にまとめています。計算の前提と、計算していないものは <a href="${REPO_URL}#何を計算し何を計算しないか" rel="noopener">README</a> にあります。内容の最終確認日: ${LAST_REVIEWED}。</p>
+  <p class="note">数値はすべて一次情報で確かめ、<a href="${REPO_URL}/blob/main/src/data/2026.ts" rel="noopener">出典の URL を付けたデータファイル</a>にまとめています。計算の前提と、計算していないものは <a href="${REPO_URL}#何を計算し何を計算しないか" rel="noopener">README</a> にあります。内容の最終確認日: ${reviewedOn(p.kind)}。</p>
 </section>
 
 <nav class="related" aria-label="ほかの計算">
@@ -1111,7 +1264,7 @@ function sitemap(): string {
   const urls = siteUrls();
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${LAST_REVIEWED}</lastmod></url>`).join("\n")}
+${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${lastmodOf(u)}</lastmod></url>`).join("\n")}
 </urlset>
 `;
 }

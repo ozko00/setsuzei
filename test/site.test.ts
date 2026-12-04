@@ -27,8 +27,9 @@ import {
   yearSalaryRows,
   yen,
 } from "../site/pages.js";
-import { INPUT_BOOLEAN_FLAGS, INPUT_STRING_FLAGS } from "../src/cli/flags.js";
-import { calculate, compareFurusatoLimit, getSources } from "../src/index.js";
+import { renderSiteEn } from "../site/pages-en.js";
+import { flagsToInput, INPUT_BOOLEAN_FLAGS, INPUT_STRING_FLAGS, type InputFlags } from "../src/cli/flags.js";
+import { calculate, compareFurusatoLimit, getSources, type TaxInput } from "../src/index.js";
 
 // コンパイル後は .test-dist/test/ にあるので、リポジトリのルートは 2 つ上
 const docs = join(fileURLToPath(new URL("../../", import.meta.url)), "docs");
@@ -261,6 +262,116 @@ describe("令和7年分と令和8年分の比較のページ: 表と本文の数
     // 根拠: 条文と財務省の解説
     assert.ok(html.includes("https://laws.e-gov.go.jp/law/325AC0000000226/20260401_508AC0000000002"));
     assert.ok(html.includes("https://www.mof.go.jp/tax_policy/tax_reform/outline/fy2026/explanation/PDF/p0921-0989.pdf"));
+  });
+});
+
+describe("早見表と冒頭の結論: 数字は計算コアの結果で、ページに書いたコマンドで同じ値が出る", () => {
+  const YEAR = site.get(`${YEAR_SLUG}/index.html`) ?? "";
+  const IDECO = site.get("ideco-kojin-jigyonushi/index.html") ?? "";
+  const siteEn = renderSiteEn();
+  const YEAR_EN = siteEn.get("en/furusato-nozei-limit-2026/index.html") ?? "";
+  const IDECO_EN = siteEn.get("en/ideco-tax-savings-self-employed/index.html") ?? "";
+  const tableCells = (html: string, caption: string): string[][] => {
+    const start = html.indexOf(`<caption>${caption}`);
+    assert.ok(start >= 0, caption);
+    const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(html.slice(start))?.[1] ?? "";
+    return [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((row) =>
+      [...(row[1] ?? "").matchAll(/<t[hd][^>]*>([^<]*)<\/t[hd]>/g)].map((c) => c[1] ?? ""),
+    );
+  };
+  /** ページに書いたコマンドを、CLI と同じ変換（flagsToInput）に通して計算する */
+  const run = (command: string): ReturnType<typeof calculate> => {
+    const words = command.split(" ");
+    assert.deepEqual(words.slice(0, 2), ["npx", "setsuzei"]);
+    const flags: Record<string, string> = {};
+    for (let i = 2; i < words.length; i += 2) {
+      const flag = words[i] ?? "";
+      assert.match(flag, /^--[a-z-]+$/);
+      flags[flag.slice(2)] = words[i + 1] ?? "";
+    }
+    return calculate(flagsToInput(flags as InputFlags) as TaxInput);
+  };
+  const SALARIES = [300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1200, 1500, 2000, 2500].map((n) => n * 10_000);
+  const FAMILIES: TaxInput[] = [{}, { spouse: { income: 0 } }, { dependents: { general: 1 } }, { spouse: { income: 0 }, dependents: { general: 1 } }];
+
+  it("ふるさと納税の早見表: 給与収入 × 家族構成の上限を、表とは別に calculate で求めた値と比べる", () => {
+    const table = tableCells(YEAR, "給与収入・家族構成別のふるさと納税の上限の目安（令和8年分・2026年中の寄附）");
+    assert.equal(table.length, SALARIES.length);
+    SALARIES.forEach((salary, i) => {
+      const limits = FAMILIES.map((family) => calculate({ salaryRevenue: salary, socialInsurance: salary * 0.15, ...family }).measures.furusato.limit);
+      assert.deepEqual(table[i], [manLabel(salary), ...limits.map(yen)]);
+      // 令和 7 年分との比較（compareFurusatoLimit）の令和 8 年分の額とも同じ
+      FAMILIES.forEach((family, j) => {
+        assert.equal(compareFurusatoLimit({ salaryRevenue: salary, socialInsurance: salary * 0.15, ...family }).current.limit, limits[j]);
+      });
+      // 家族がいると上限は上がらない。どの欄も目安が出ている
+      const [single = 0, couple = 0, workingChild = 0, coupleChild = 0] = limits;
+      assert.ok(coupleChild > 0 && coupleChild <= couple && couple <= single && coupleChild <= workingChild && workingChild <= single, String(salary));
+    });
+  });
+
+  it("iDeCo の早見表: 上限まで拠出したときの所得税・住民税の減る額は、掛金あり・なしの税額の差", () => {
+    const table = tableCells(IDECO, "所得別: iDeCo を上限（月 68,000 円・年 81.6 万円）まで拠出したときの節税額");
+    assert.equal(table.length, EXAMPLE_INCOMES.length);
+    EXAMPLE_INCOMES.forEach((income, i) => {
+      const base = { businessRevenue: income, blueReturn: "65", socialInsurance: income * 0.15 } as const;
+      const before = calculate(base).baseline;
+      const after = calculate({ ...base, idecoPaid: 816_000 }).baseline;
+      const incomeTax = before.incomeTax.total - after.incomeTax.total;
+      const residentTax = before.residentTax.total - after.residentTax.total;
+      const total = before.totalTax - after.totalTax;
+      assert.equal(incomeTax + residentTax, total);
+      assert.deepEqual(table[i], [manLabel(income), yen(816_000), yen(incomeTax), yen(residentTax), yen(total), `${Math.round((total / 816_000) * 1000) / 10}%`]);
+      assert.equal(residentTax, 81_600, "住民税は掛金の 10%");
+    });
+  });
+
+  it("ページに書いたコマンドを実行すると、横に書いた金額になる（日本語版と英語版）", () => {
+    const jaCommands = (html: string): [string, string][] =>
+      [...html.matchAll(/<code>(npx setsuzei [^<]*)<\/code> → ([\d,]+ 円)<\/li>/g)].map((m) => [m[1] ?? "", m[2] ?? ""]);
+    const year = jaCommands(YEAR);
+    assert.equal(year.length, FAMILIES.length);
+    const row500 = tableCells(YEAR, "給与収入・家族構成別のふるさと納税の上限の目安（令和8年分・2026年中の寄附）")[4] ?? [];
+    year.forEach(([command, amount], i) => {
+      assert.equal(yen(run(command).measures.furusato.limit), amount, command);
+      assert.equal(row500[i + 1], amount, command);
+    });
+    assert.equal(year[0]?.[0], "npx setsuzei --salary 500万 --social-insurance 75万");
+    const ideco = jaCommands(IDECO);
+    assert.equal(ideco.length, 1);
+    assert.equal(ideco[0]?.[0], "npx setsuzei --revenue 500万 --blue 65 --social-insurance 75万 --ideco-add 81.6万");
+    assert.equal(yen(run(ideco[0]?.[0] ?? "").measures.ideco.saving.total), ideco[0]?.[1]);
+
+    // 英語版: --json を付けて、項目名で読む
+    const enYear = [...YEAR_EN.matchAll(/<code>(npx setsuzei [^<]*) --json<\/code> → ([\d,]+)<\/li>/g)];
+    assert.equal(enYear.length, FAMILIES.length);
+    enYear.forEach((m, i) => {
+      assert.equal(run(m[1] ?? "").measures.furusato.limit, Number((m[2] ?? "").replace(/,/g, "")));
+      assert.equal(run(m[1] ?? "").measures.furusato.limit, run(year[i]?.[0] ?? "").measures.furusato.limit);
+    });
+    const enIdeco = /<li><code>(npx setsuzei [^<]*) --json<\/code> → <code>measures\.ideco\.saving\.total<\/code> is ([\d,]+)</.exec(IDECO_EN);
+    assert.ok(enIdeco);
+    assert.equal(run(enIdeco[1] ?? "").measures.ideco.saving.total, Number((enIdeco[2] ?? "").replace(/,/g, "")));
+  });
+
+  it("冒頭の結論: h1 のすぐあと（説明文より前）に、誰がいくらまでかを金額で書いている", () => {
+    const answer = (html: string): string => /<h1>[^<]*<\/h1>\n  <p class="answer">([\s\S]*?)<\/p>\n  <p class="lead">/.exec(html)?.[1] ?? "";
+    const limit = (salary: number): string => yen(calculate({ salaryRevenue: salary, socialInsurance: salary * 0.15 }).measures.furusato.limit);
+    assert.ok(
+      answer(YEAR).includes(`給与収入 300 万円・独身で ${limit(3_000_000)}、500 万円で ${limit(5_000_000)}、700 万円で ${limit(7_000_000)}、1,000 万円で ${limit(10_000_000)} です。`),
+      answer(YEAR),
+    );
+    const saving = (income: number): string =>
+      yen(calculate(exampleInput(income, { idecoAdditional: IDECO_FULL })).measures.ideco.saving.total);
+    assert.ok(answer(IDECO).includes("月 5,000 円から月 68,000 円（年 81.6 万円）までです。"), answer(IDECO));
+    assert.ok(answer(IDECO).includes(`所得 300 万円で年 ${saving(3_000_000)}、500 万円で年 ${saving(5_000_000)}、800 万円で年 ${saving(8_000_000)} 減ります`), answer(IDECO));
+    for (const html of [YEAR_EN, IDECO_EN]) assert.match(answer(html), /^<strong>/);
+    // よくある質問で引いている例（iDeCo・その他の所得控除があるときの上限）
+    const input = { salaryRevenue: 5_000_000, socialInsurance: 750_000 };
+    const withIdeco = calculate({ ...input, idecoPaid: 276_000 }).measures.furusato.limit;
+    const withOther = calculate({ ...input, otherDeductions: 100_000 }).measures.furusato.limit;
+    assert.ok(withIdeco < 57_000 && withOther < 57_000);
+    assert.ok(YEAR.includes(`（月 23,000 円）あると ${yen(withIdeco)}、医療費控除などの所得控除が 10 万円あると ${yen(withOther)} です`));
   });
 });
 

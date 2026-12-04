@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>iDeCo の節税額シミュレーション（個人事業主・フリーランス）令和8年分 ｜ setsuzei</title>
-<meta name="description" content="iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。所得税と住民税の両方を、令和8年分の税率と基礎控除で計算。年末までの残り枠でいくら減るかがわかります。入力は送信しません。">
+<meta name="description" content="iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。掛金の上限は月 68,000 円（年 81.6 万円）。上限まで拠出したときの所得別の節税額の早見表つき。所得税と住民税を令和8年分の税率と基礎控除で計算します。入力は送信しません。">
 <link rel="canonical" href="https://ozko00.github.io/setsuzei/ideco-kojin-jigyonushi/">
 <link rel="alternate" hreflang="ja" href="https://ozko00.github.io/setsuzei/ideco-kojin-jigyonushi/">
 <link rel="alternate" hreflang="en" href="https://ozko00.github.io/setsuzei/en/ideco-tax-savings-self-employed/">
@@ -17,7 +17,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:url" content="https://ozko00.github.io/setsuzei/ideco-kojin-jigyonushi/">
 <meta property="og:title" content="iDeCo の節税額シミュレーション（個人事業主・フリーランス）令和8年分 ｜ setsuzei">
-<meta property="og:description" content="iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。所得税と住民税の両方を、令和8年分の税率と基礎控除で計算。年末までの残り枠でいくら減るかがわかります。入力は送信しません。">
+<meta property="og:description" content="iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。掛金の上限は月 68,000 円（年 81.6 万円）。上限まで拠出したときの所得別の節税額の早見表つき。所得税と住民税を令和8年分の税率と基礎控除で計算します。入力は送信しません。">
 <meta property="og:image" content="https://ozko00.github.io/setsuzei/img/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,8 +25,8 @@
 <meta name="theme-color" content="#0b6b57">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"iDeCo の節税額をシミュレーションする（個人事業主・フリーランス）","url":"https://ozko00.github.io/setsuzei/ideco-kojin-jigyonushi/","description":"iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。所得税と住民税の両方を、令和8年分の税率と基礎控除で計算。年末までの残り枠でいくら減るかがわかります。入力は送信しません。","inLanguage":"ja","applicationCategory":"FinanceApplication","operatingSystem":"Any","browserRequirements":"JavaScript が必要です","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"license":"https://opensource.org/license/mit","codeRepository":"https://github.com/ozko00/setsuzei"}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"個人事業主の iDeCo は、いくら節税になりますか？","acceptedAnswer":{"@type":"Answer","text":"所得と掛金で決まります。上の表の前提で所得 500 万円の場合、上限の月 68,000 円（年 81.6 万円）を拠出すると、所得税と住民税を合わせて年 154,400 円 減ります。iDeCo の資産は基本的に 60 歳にならないと引き出せず（iDeCo公式サイト iDeCoをはじめるまでの4つのポイント）、口座の手数料がかかり、受け取るときには課税の対象になります（iDeCo公式サイト iDeCoの特徴、iDeCo公式サイト iDeCoのメリット）。手元の資金と相談して決めてください。"}},{"@type":"Question","name":"年末に iDeCo の掛金を増やして、今年の節税額を増やせますか？","acceptedAnswer":{"@type":"Answer","text":"間に合わないことが多いです。掛金額を変更できるのは 1 年（12 月分〜翌年 11 月分の掛金）に 1 回だけです（iDeCo公式サイト iDeCoの加入資格・掛金・受取方法等）。残りの枠をまとめて拠出するには、事前に年単位拠出（月別指定）の届出が必要で、届出は申請の翌月分（翌々月の引落し）からの反映です。過ぎた月の分をあとから納めることもできません（国民年金基金連合会 掛金の年単位拠出について）。今年の控除になるのは 12 月の引落し分（11 月分の掛金）までなので、計算機の「年内に追加で拠出できる額」には、加入先（運営管理機関）に確認して実際に増やせる額を入れてください。"}},{"@type":"Question","name":"2026 年 12 月に上限が上がると聞きました。令和8年分の節税額は増えますか？","acceptedAnswer":{"@type":"Answer","text":"増えません。第1号被保険者の上限は 2026 年 12 月から月額 75,000 円に上がりますが（厚生労働省の案内）、12 月分の掛金が口座から引き落とされるのは翌年 1 月です（iDeCo公式サイト iDeCoをはじめるまでの4つのポイント。国民年金基金連合会も「2026年12月分（2027年1月引き落とし分）から」と案内しています。国民年金基金連合会 iDeCoの拠出限度額の引き上げにあわせた掛金額変更の案内）。その年に納付した掛金がその年の控除になるので、令和8年分（2026 年 1〜12 月の納付）は月額 68,000 円 のままで計算しています。"}},{"@type":"Question","name":"iDeCo で国民健康保険料は下がりますか？","acceptedAnswer":{"@type":"Answer","text":"下がりません。国民健康保険料の所得割は「総所得金額等 − 基礎控除」をもとに計算され、iDeCo などの所得控除は引かれないためです（国民健康保険法施行令 第29条の7、地方税法 第703条の4）。減るのは所得税と住民税です。"}},{"@type":"Question","name":"所得が少ない年も、iDeCo で税金は減りますか？","acceptedAnswer":{"@type":"Answer","text":"課税所得がなければ減りません。たとえば所得 120 万円（上の表と同じ前提）では、所得税の課税所得は 0 円 で、上限まで拠出しても減る税額は 0 円 です。所得控除は、引く前の税額までしか効きません。"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"iDeCo の節税額をシミュレーションする（個人事業主・フリーランス）","url":"https://ozko00.github.io/setsuzei/ideco-kojin-jigyonushi/","description":"iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。掛金の上限は月 68,000 円（年 81.6 万円）。上限まで拠出したときの所得別の節税額の早見表つき。所得税と住民税を令和8年分の税率と基礎控除で計算します。入力は送信しません。","inLanguage":"ja","applicationCategory":"FinanceApplication","operatingSystem":"Any","browserRequirements":"JavaScript が必要です","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"license":"https://opensource.org/license/mit","codeRepository":"https://github.com/ozko00/setsuzei"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"個人事業主の iDeCo の掛金の上限はいくらですか？","acceptedAnswer":{"@type":"Answer","text":"国民年金の第1号被保険者（個人事業主・フリーランスなど）は、月額 68,000 円（年 81.6 万円）です。国民年金基金などの掛金と合わせた上限で、2026 年 12 月分の掛金（2027 年 1 月の引落し）からは月額 75,000 円に上がります（厚生労働省 2026年12月からiDeCoがパワーアップ！ 制度改正の3つのポイント、国民年金基金連合会 iDeCoの拠出限度額の引き上げにあわせた掛金額変更の案内）。掛金は月 5,000 円以上、1,000 円単位で決めます（iDeCo公式サイト iDeCoの加入資格・掛金・受取方法等）。令和8年分（2026 年 1〜12 月に納付する掛金）の控除は、月額 68,000 円 で計算します。"}},{"@type":"Question","name":"国民年金の保険料を免除されていても、iDeCo に加入できますか？","acceptedAnswer":{"@type":"Answer","text":"原則として加入できません。国民年金保険料の納付を免除されている人（一部免除を含む）は、iDeCo の加入対象から外れます。ただし、障害基礎年金を受給している人や、産前産後期間・育児期間の保険料を免除されている人などは加入できます（iDeCo公式サイト iDeCoの加入資格・掛金・受取方法等）。この計算機は、加入資格の判定はしません。"}},{"@type":"Question","name":"個人事業主の iDeCo は、いくら節税になりますか？","acceptedAnswer":{"@type":"Answer","text":"所得と掛金で決まります。上の表の前提で所得 500 万円の場合、上限の月 68,000 円（年 81.6 万円）を拠出すると、所得税と住民税を合わせて年 154,400 円 減ります。iDeCo の資産は基本的に 60 歳にならないと引き出せず（iDeCo公式サイト iDeCoをはじめるまでの4つのポイント）、口座の手数料がかかり、受け取るときには課税の対象になります（iDeCo公式サイト iDeCoの特徴、iDeCo公式サイト iDeCoのメリット）。手元の資金と相談して決めてください。"}},{"@type":"Question","name":"年末に iDeCo の掛金を増やして、今年の節税額を増やせますか？","acceptedAnswer":{"@type":"Answer","text":"間に合わないことが多いです。掛金額を変更できるのは 1 年（12 月分〜翌年 11 月分の掛金）に 1 回だけです（iDeCo公式サイト iDeCoの加入資格・掛金・受取方法等）。残りの枠をまとめて拠出するには、事前に年単位拠出（月別指定）の届出が必要で、届出は申請の翌月分（翌々月の引落し）からの反映です。過ぎた月の分をあとから納めることもできません（国民年金基金連合会 掛金の年単位拠出について）。今年の控除になるのは 12 月の引落し分（11 月分の掛金）までなので、計算機の「年内に追加で拠出できる額」には、加入先（運営管理機関）に確認して実際に増やせる額を入れてください。"}},{"@type":"Question","name":"2026 年 12 月に上限が上がると聞きました。令和8年分の節税額は増えますか？","acceptedAnswer":{"@type":"Answer","text":"増えません。第1号被保険者の上限は 2026 年 12 月から月額 75,000 円に上がりますが（厚生労働省の案内）、12 月分の掛金が口座から引き落とされるのは翌年 1 月です（iDeCo公式サイト iDeCoをはじめるまでの4つのポイント。国民年金基金連合会も「2026年12月分（2027年1月引き落とし分）から」と案内しています。国民年金基金連合会 iDeCoの拠出限度額の引き上げにあわせた掛金額変更の案内）。その年に納付した掛金がその年の控除になるので、令和8年分（2026 年 1〜12 月の納付）は月額 68,000 円 のままで計算しています。"}},{"@type":"Question","name":"iDeCo で国民健康保険料は下がりますか？","acceptedAnswer":{"@type":"Answer","text":"下がりません。国民健康保険料の所得割は「総所得金額等 − 基礎控除」をもとに計算され、iDeCo などの所得控除は引かれないためです（国民健康保険法施行令 第29条の7、地方税法 第703条の4）。減るのは所得税と住民税です。"}},{"@type":"Question","name":"所得が少ない年も、iDeCo で税金は減りますか？","acceptedAnswer":{"@type":"Answer","text":"課税所得がなければ減りません。たとえば所得 120 万円（上の表と同じ前提）では、所得税の課税所得は 0 円 で、上限まで拠出しても減る税額は 0 円 です。所得控除は、引く前の税額までしか効きません。"}}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"setsuzei","item":"https://ozko00.github.io/setsuzei/"},{"@type":"ListItem","position":2,"name":"iDeCo の節税額（個人事業主）","item":"https://ozko00.github.io/setsuzei/ideco-kojin-jigyonushi/"}]}</script>
 </head>
 <body class="article">
@@ -35,7 +35,8 @@
   <p class="brand"><a href="../"><span class="mark" aria-hidden="true">税</span></a><a href="../">setsuzei</a><span class="tag">令和8年分・概算</span><a class="lang" href="../en/ideco-tax-savings-self-employed/" lang="en" hreflang="en">English</a></p>
   <p class="crumbs"><a href="../">年内にやることをまとめて計算</a> › iDeCo の節税額（個人事業主）</p>
   <h1>iDeCo の節税額をシミュレーションする（個人事業主・フリーランス）</h1>
-  <p class="lead">個人事業主（国民年金の第1号被保険者）の iDeCo の掛金は、月額 68,000 円（年 81.6 万円）が上限です。掛金は全額が所得控除になるので、売上と経費を入れると、所得税と住民税がいくら減るかを出します。</p>
+  <p class="answer"><strong>個人事業主・フリーランス（国民年金の第1号被保険者）の iDeCo の掛金は、月 5,000 円から月 68,000 円（年 81.6 万円）までです。</strong>上限まで 12 か月拠出すると、所得税と住民税が合わせて、所得 300 万円で年 123,300 円、500 万円で年 154,400 円、800 万円で年 248,200 円 減ります（<a href="#quick">下の早見表</a>の前提）。</p>
+  <p class="lead">掛金は全額が所得控除になります。売上と経費を入れると、あなたの所得で所得税と住民税がいくら減るかを出します。</p>
   <p class="privacy">令和8年分（2026年分）の概算です。入力した内容はこのページの中だけで計算し、どこにも送信・保存しません。</p>
 </header>
 
@@ -114,10 +115,35 @@
     </table>
   </div>
   <p class="note">表の前提: 給与収入のないフリーランス、青色申告特別控除 65 万円、扶養親族なし、社会保険料は所得（売上 − 経費）の 15% と仮定。令和8年分の所得税と、令和9年度の住民税で計算しています。社会保険料や家族構成で結果は変わるので、自分の数字は上の計算機に入れてください。 掛金は 12 か月分を拠出した場合の額です。</p>
+  <h3 id="quick">早見表: 上限まで拠出したときの節税額</h3>
+  <div class="table-wrap">
+    <table class="examples">
+      <caption>所得別: iDeCo を上限（月 68,000 円・年 81.6 万円）まで拠出したときの節税額（年額。令和8年分）</caption>
+      <thead><tr><th scope="col">所得（売上 − 経費）</th><th scope="col">掛金の上限（年額）</th><th scope="col">所得税が減る額</th><th scope="col">住民税が減る額</th><th scope="col">合計</th><th scope="col">掛金に対する割合</th></tr></thead>
+      <tbody>
+      <tr><th scope="row">300 万円</th><td>816,000 円</td><td>41,700 円</td><td>81,600 円</td><td>123,300 円</td><td>15.1%</td></tr>
+      <tr><th scope="row">400 万円</th><td>816,000 円</td><td>41,600 円</td><td>81,600 円</td><td>123,200 円</td><td>15.1%</td></tr>
+      <tr><th scope="row">500 万円</th><td>816,000 円</td><td>72,800 円</td><td>81,600 円</td><td>154,400 円</td><td>18.9%</td></tr>
+      <tr><th scope="row">600 万円</th><td>816,000 円</td><td>132,300 円</td><td>81,600 円</td><td>213,900 円</td><td>26.2%</td></tr>
+      <tr><th scope="row">800 万円</th><td>816,000 円</td><td>166,600 円</td><td>81,600 円</td><td>248,200 円</td><td>30.4%</td></tr>
+      <tr><th scope="row">1,000 万円</th><td>816,000 円</td><td>175,200 円</td><td>81,600 円</td><td>256,800 円</td><td>31.5%</td></tr>
+      <tr><th scope="row">1,500 万円</th><td>816,000 円</td><td>275,000 円</td><td>81,600 円</td><td>356,600 円</td><td>43.7%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">前提は上の表と同じです。掛金の上限は、国民年金基金などの掛金と合わせた額です（<a href="https://www.mhlw.go.jp/web_magazine/column/20261020.html" rel="noopener noreferrer">厚生労働省 2026年12月からiDeCoがパワーアップ！ 制度改正の3つのポイント</a>）。「掛金に対する割合」は、減る税額の合計 ÷ 掛金 816,000 円 です。所得税は令和8年分、住民税は令和9年度の分が減ります。</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。所得 500 万円の行は、次のコマンドの「iDeCo」の「その場合に減る税額」です。</p>
+  <ul class="commands">
+    <li><code>npx setsuzei --revenue 500万 --blue 65 --social-insurance 75万 --ideco-add 81.6万</code> → 154,400 円</li>
+  </ul>
 </section>
 
 <section>
   <h2>よくある質問</h2>
+  <h3>個人事業主の iDeCo の掛金の上限はいくらですか？</h3>
+  <p>国民年金の第1号被保険者（個人事業主・フリーランスなど）は、月額 68,000 円（年 81.6 万円）です。国民年金基金などの掛金と合わせた上限で、2026 年 12 月分の掛金（2027 年 1 月の引落し）からは月額 75,000 円に上がります（<a href="https://www.mhlw.go.jp/web_magazine/column/20261020.html" rel="noopener noreferrer">厚生労働省 2026年12月からiDeCoがパワーアップ！ 制度改正の3つのポイント</a>、<a href="https://www.ideco-koushiki.jp/library/pdf/notice202612-02.pdf" rel="noopener noreferrer">国民年金基金連合会 iDeCoの拠出限度額の引き上げにあわせた掛金額変更の案内</a>）。掛金は月 5,000 円以上、1,000 円単位で決めます（<a href="https://www.ideco-koushiki.jp/guide/structure.html" rel="noopener noreferrer">iDeCo公式サイト iDeCoの加入資格・掛金・受取方法等</a>）。令和8年分（2026 年 1〜12 月に納付する掛金）の控除は、月額 68,000 円 で計算します。</p>
+  <h3>国民年金の保険料を免除されていても、iDeCo に加入できますか？</h3>
+  <p>原則として加入できません。国民年金保険料の納付を免除されている人（一部免除を含む）は、iDeCo の加入対象から外れます。ただし、障害基礎年金を受給している人や、産前産後期間・育児期間の保険料を免除されている人などは加入できます（<a href="https://www.ideco-koushiki.jp/guide/structure.html" rel="noopener noreferrer">iDeCo公式サイト iDeCoの加入資格・掛金・受取方法等</a>）。この計算機は、加入資格の判定はしません。</p>
   <h3>個人事業主の iDeCo は、いくら節税になりますか？</h3>
   <p>所得と掛金で決まります。上の表の前提で所得 500 万円の場合、上限の月 68,000 円（年 81.6 万円）を拠出すると、所得税と住民税を合わせて年 154,400 円 減ります。iDeCo の資産は基本的に 60 歳にならないと引き出せず（<a href="https://www.ideco-koushiki.jp/start/" rel="noopener noreferrer">iDeCo公式サイト iDeCoをはじめるまでの4つのポイント</a>）、口座の手数料がかかり、受け取るときには課税の対象になります（<a href="https://www.ideco-koushiki.jp/guide/" rel="noopener noreferrer">iDeCo公式サイト iDeCoの特徴</a>、<a href="https://www.ideco-koushiki.jp/guide/good.html" rel="noopener noreferrer">iDeCo公式サイト iDeCoのメリット</a>）。手元の資金と相談して決めてください。</p>
   <h3>年末に iDeCo の掛金を増やして、今年の節税額を増やせますか？</h3>
@@ -147,7 +173,7 @@
     <li><a href="https://laws.e-gov.go.jp/law/333CO0000000362" rel="noopener noreferrer">e-Gov 国民健康保険法施行令</a></li>
     <li><a href="https://laws.e-gov.go.jp/law/325AC0000000226" rel="noopener noreferrer">e-Gov 地方税法</a></li>
   </ul>
-  <p class="note">数値はすべて一次情報で確かめ、<a href="https://github.com/ozko00/setsuzei/blob/main/src/data/2026.ts" rel="noopener">出典の URL を付けたデータファイル</a>にまとめています。計算の前提と、計算していないものは <a href="https://github.com/ozko00/setsuzei#何を計算し何を計算しないか" rel="noopener">README</a> にあります。内容の最終確認日: 2026-11-28。</p>
+  <p class="note">数値はすべて一次情報で確かめ、<a href="https://github.com/ozko00/setsuzei/blob/main/src/data/2026.ts" rel="noopener">出典の URL を付けたデータファイル</a>にまとめています。計算の前提と、計算していないものは <a href="https://github.com/ozko00/setsuzei#何を計算し何を計算しないか" rel="noopener">README</a> にあります。内容の最終確認日: 2026-12-04。</p>
 </section>
 
 <nav class="related" aria-label="ほかの計算">
