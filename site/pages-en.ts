@@ -19,21 +19,29 @@ import {
   medicalExampleRows,
   blueRows,
   contributionRows,
+  commandLine,
   CROSS_CHECKS,
   EN_SLUG,
   esc,
   example,
   EXAMPLE_SOCIAL_INSURANCE_PERCENT,
+  FURUSATO_FAQ_IDECO,
+  FURUSATO_FAQ_OTHER,
+  furusatoCommands,
+  furusatoQuickRows,
   furusatoRows,
   IDECO_FULL,
+  idecoCommand,
+  idecoFullRows,
   IDECO_MONTHLY,
   JA_SLUG,
   jsonLd,
   KYOSAI_FULL,
   KYOSAI_MONTHLY,
-  LAST_REVIEWED,
   PAGE_KINDS,
+  QUICK_FAMILIES,
   REPO_URL,
+  reviewedOn,
   SITE_URL,
   SRC,
   table,
@@ -91,6 +99,7 @@ const SRC_EN: Record<keyof typeof SRC, string> = {
   blueR9Nta: "NTA: changes to the special deduction for blue returns from tax year 2027",
   kyosaiFee: "SMRJ: Small Business Mutual Aid contributions",
   kyosaiEntry: "SMRJ: who can join Small Business Mutual Aid",
+  spouse: "NTA Tax Answer No. 1191: exemption for spouses",
   salaryDeduction: "NTA Tax Answer No. 1410: employment income deduction",
   localTax202604: "e-Gov: Local Tax Act (text in force from April 1, 2026)",
   mofKaisetsu: "Ministry of Finance: commentary on the FY2026 tax reform, Local Tax Act (pp. 931-932)",
@@ -129,6 +138,13 @@ const FAMILY_EN: Record<(typeof YEAR_FAMILIES)[number]["key"], string> = {
   coupleChild: "Spouse with no income and one child in high school",
 };
 
+const QUICK_FAMILY_EN: Record<(typeof QUICK_FAMILIES)[number]["key"], string> = {
+  single: "Single, or both spouses working",
+  couple: "Married, spouse with no income",
+  workingChild: "Both working, one child in high school",
+  coupleChild: "Married, spouse with no income, one child in high school",
+};
+
 /** 比較表のセル: "¥61,000 → ¥57,000 (−¥4,000)" か "¥77,000 (no change)" */
 export function yearCellEn(c: FurusatoComparison): string {
   const limit = (n: number): string => (n > 0 ? yenEn(n) : "no limit shown");
@@ -152,6 +168,8 @@ interface PageEn {
   readonly short: string;
   readonly description: string;
   readonly lead: string;
+  /** 冒頭に置く結論（HTML） */
+  readonly answer?: string;
   readonly form: string;
   readonly formula: string;
   readonly examplesTitle: string;
@@ -200,6 +218,9 @@ function buildPagesEn(): PageEn[] {
   const kyosaiFull500 = kyosai500.savings[kyosai500.savings.length - 1] ?? 0;
   const lowIncome = example(1_200_000, { idecoAdditional: IDECO_FULL });
   const incomeHead = "Income (revenue − expenses)";
+  const idecoFull = idecoFullRows();
+  const idecoFullAt = (income: number): number => idecoFull.find((r) => r.income === income)?.total ?? 0;
+  const idecoCmd = idecoCommand();
 
   return [
     {
@@ -267,8 +288,9 @@ function buildPagesEn(): PageEn[] {
       h1: "iDeCo tax savings calculator for freelancers and the self-employed",
       short: "iDeCo tax savings (self-employed)",
       description:
-        "Estimate how much iDeCo contributions cut your income tax and resident tax as a freelancer or sole proprietor in Japan, using the tax year 2026 rates and basic exemption. Shows what the room left before year-end is worth. Nothing you enter is sent anywhere.",
-      lead: `iDeCo is Japan's individual-type defined contribution pension: you pay in monthly, choose the investments, and can take the money out from age 60. Every yen you contribute is deducted from your income. For the self-employed (Category 1 insured persons of the National Pension) the limit is ${yenEn(idecoMonthly)} a month, ${yenEn(IDECO_FULL)} a year. Enter your revenue and expenses to see how much income tax and resident tax that saves.`,
+        `Estimate how much iDeCo contributions cut your income tax and resident tax as a freelancer or sole proprietor in Japan. The limit is ${yenEn(idecoMonthly)} a month (${yenEn(IDECO_FULL)} a year); a table shows what paying the maximum saves at each income, at tax year 2026 rates. Nothing you enter is sent anywhere.`,
+      answer: `<strong>A freelancer or sole proprietor (a Category 1 insured person of the National Pension) can pay from ¥5,000 up to ${yenEn(idecoMonthly)} a month into iDeCo, ${yenEn(IDECO_FULL)} a year.</strong> Paying the maximum for 12 months cuts income tax and resident tax together by ${yenEn(idecoFullAt(3_000_000))} a year at an income of ¥3,000,000, ${yenEn(idecoFullAt(5_000_000))} at ¥5,000,000 and ${yenEn(idecoFullAt(8_000_000))} at ¥8,000,000 (assumptions as in <a href="#quick">the table below</a>).`,
+      lead: "iDeCo is Japan's individual-type defined contribution pension: you pay in monthly, choose the investments, and can take the money out from age 60. Every yen you contribute is deducted from your income. Enter your revenue and expenses to see how much income tax and resident tax that saves at your income.",
       form: businessForm(
         "ideco",
         "Contributions",
@@ -295,8 +317,28 @@ function buildPagesEn(): PageEn[] {
           "iDeCo tax savings by income and contribution (per year; income tax + resident tax; tax year 2026)",
           [incomeHead, "Income tax rate", ...IDECO_MONTHLY.map((m) => `${yenEn(m)} a month`)],
           ideco.map((r) => [yenEn(r.income), `${r.ratePercent}%`, ...r.savings.map(yenEn)]),
-        ) + `\n  <p class="note">${esc(EXAMPLE_NOTE)} Contributions are for a full 12 months.</p>`,
+        ) +
+        `\n  <p class="note">${esc(EXAMPLE_NOTE)} Contributions are for a full 12 months.</p>\n  ` +
+        `<h3 id="quick">Quick table: what paying the maximum saves</h3>\n  ` +
+        table(
+          `By income: tax saved by paying the iDeCo maximum (${yenEn(idecoMonthly)} a month, ${yenEn(IDECO_FULL)} a year; per year; tax year 2026)`,
+          [incomeHead, "Contribution limit (per year)", "Income tax saved", "Resident tax saved", "Total", "Share of the contributions"],
+          idecoFull.map((r) => [yenEn(r.income), yenEn(IDECO_FULL), yenEn(r.incomeTax), yenEn(r.residentTax), yenEn(r.total), r.percent]),
+        ) +
+        `\n  <p class="note">Same assumptions as the table above. The limit is shared with contributions to the National Pension Fund and similar schemes (${src("idecoMhlw")}). “Share of the contributions” is the total tax saved divided by the ${yenEn(IDECO_FULL)} paid in. The income tax saving is for tax year 2026 and the resident tax saving for fiscal 2027.</p>
+  <p>The figures in this table are setsuzei's own calculation, and you can reproduce them on the command line (Node.js 20 or later). The CLI prints its report in Japanese, so add <code>--json</code> and read the field named below. The ¥5,000,000 row:</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(idecoCmd.flags, "en"))} --json</code> → <code>measures.ideco.saving.total</code> is ${num(idecoCmd.saving)}</li>
+  </ul>`,
       faqs: [
+        {
+          q: "What is the iDeCo contribution limit for the self-employed?",
+          a: `For Category 1 insured persons of the National Pension (sole proprietors, freelancers and so on) it is ${yenEn(idecoMonthly)} a month, ${yenEn(IDECO_FULL)} a year. The limit is shared with contributions to the National Pension Fund and similar schemes, and it rises to ¥75,000 a month from the December 2026 contribution, which is debited in January 2027 (${src("idecoMhlw")}; ${src("idecoNotice")}). You choose an amount of ¥5,000 a month or more, in ¥1,000 steps (${src("idecoStructure")}). The deduction for tax year 2026 (contributions paid from January to December 2026) is calculated at ${yenEn(idecoMonthly)} a month.`,
+        },
+        {
+          q: "Can I join iDeCo if I am exempt from National Pension premiums?",
+          a: `As a rule, no. People who are exempt from paying National Pension premiums, including partial exemptions, cannot join iDeCo. There are exceptions, such as people receiving the Disability Basic Pension and people exempt for the period before and after childbirth or for childcare (${src("idecoStructure")}). This calculator does not check whether you are eligible.`,
+        },
         {
           q: "How much tax does iDeCo save a freelancer?",
           a: `It depends on your income and contributions. With an income of ¥5,000,000 (same assumptions as the table), paying the maximum ${yenEn(idecoMonthly)} a month (${yenEn(IDECO_FULL)} a year) cuts income tax and resident tax by ${yenEn(idecoFull500)} a year in total. The money is basically locked until you turn 60 (${src("idecoSite")}), the account has fees, and the payout is taxable (${src("idecoGuide")}, ${src("idecoMerit")}). Weigh it against the cash you need on hand.`,
@@ -596,6 +638,11 @@ function furusatoYearPageEn(): PageEn {
   const scanNote = `Counts are for ${num(single.total)} cases: salary (income, for freelancers) from ${million(YEAR_SCAN.from)} to ${million(YEAR_SCAN.to)} in steps of ${yenEn(YEAR_SCAN.step)}, with social insurance premiums at ${PCT}% of salary (income).`;
   const Y25 = "Tax year 2025";
   const Y26 = "Tax year 2026";
+  const quick = furusatoQuickRows();
+  const quickAt = (salary: number): number => quick.find((r) => r.salary === salary)?.limits[0] ?? 0;
+  const commands = furusatoCommands();
+  const withIdeco = calculate({ ...input500, idecoPaid: FURUSATO_FAQ_IDECO }).measures.furusato.limit;
+  const withOther = calculate({ ...input500, otherDeductions: FURUSATO_FAQ_OTHER }).measures.furusato.limit;
 
   return {
     kind: "furusato-year",
@@ -603,7 +650,8 @@ function furusatoYearPageEn(): PageEn {
     h1: "Is your furusato nozei limit lower for 2026? Compare it with 2025",
     short: "Furusato nozei limit: 2025 vs 2026",
     description:
-      "Compare your furusato nozei (hometown tax) donation limit for tax year 2025 and tax year 2026 (donations made in 2026). The higher basic exemption lowers the limit only in some income bands; for most people it is unchanged. With tables by salary and the legal basis. Nothing you enter is sent anywhere.",
+      "Furusato nozei (hometown tax) donation limits for tax year 2026 (donations made in 2026) by salary and family, compared with tax year 2025. The higher basic exemption lowers the limit only in some income bands; for most people it is unchanged. With the legal basis. Nothing you enter is sent anywhere.",
+    answer: `<strong>For tax year 2026 (donations from January to December 2026) the furusato nozei limit for a single person is about ${yenEn(quickAt(3_000_000))} on a ¥3,000,000 salary, ${yenEn(quickAt(5_000_000))} on ¥5,000,000, ${yenEn(quickAt(7_000_000))} on ¥7,000,000 and ${yenEn(quickAt(10_000_000))} on ¥10,000,000.</strong> These assume social insurance premiums at ${PCT}% of salary; a dependent spouse or dependents lower the limit (<a href="#quick">table by family</a>).`,
     lead: `For tax year 2026 (donations made during 2026) the limit is lower than for 2025 in some income bands, because the basic exemption for income tax went up. For most people it is unchanged, and at the same income it goes up for no one. For example, a single person with a ¥5,000,000 salary goes from ${yenEn(p.limit)} to ${yenEn(c.limit)}, while at ¥6,000,000 it stays at ${yenEn(c600.current.limit)} (assuming social insurance at ${PCT}% of salary). Enter your income to see both years and the reason for any change.`,
     form: `<fieldset>
     <legend>Income</legend>
@@ -677,6 +725,18 @@ function furusatoYearPageEn(): PageEn {
   </ul>`,
     examplesTitle: "Tables by income",
     examples:
+      `<h3 id="quick">Quick table for tax year 2026 (by salary and family)</h3>\n  ` +
+      table(
+        "Furusato nozei limit by salary and family (tax year 2026, donations made in 2026)",
+        ["Salary", ...QUICK_FAMILIES.map((x) => QUICK_FAMILY_EN[x.key])],
+        quick.map((r) => [yenEn(r.salary), ...r.limits.map(yenEn)]),
+      ) +
+      `\n  <p class="note">Assumptions: salary only, social insurance premiums at ${PCT}% of salary, no other deductions (iDeCo, medical expenses and so on), filing a tax return; rounded down to ¥1,000. “Both working” means you claim no exemption for your spouse, and a child in high school is a dependent aged 16 to 18. If your total income is above ¥10 million you cannot claim the exemption for a spouse (${src("spouse")}), so from a ¥12,000,000 salary up the figure is the same with or without a spouse. You pay only ¥2,000 yourself as long as the special portion of the resident tax credit stays within 20% of the income-based part of your resident tax (${src("furusatoMic")}).</p>
+  <p>The figures in this table are setsuzei's own calculation, and you can reproduce them on the command line (Node.js 20 or later). The CLI prints its report in Japanese, so add <code>--json</code> and read <code>measures.furusato.limit</code>. The ¥5,000,000 row:</p>
+  <ul class="commands">
+    ${commands.map((x) => `<li>${esc(QUICK_FAMILY_EN[x.key as keyof typeof QUICK_FAMILY_EN])}: <code>${esc(commandLine(x.flags, "en"))} --json</code> → ${num(x.limit)}</li>`).join("\n    ")}
+  </ul>
+  <h3>Compared with tax year 2025</h3>\n  ` +
       table(
         "Furusato nozei limit by salary (tax year 2025 → tax year 2026)",
         ["Salary", ...YEAR_FAMILIES.map((x) => FAMILY_EN[x.key])],
@@ -699,6 +759,14 @@ function furusatoYearPageEn(): PageEn {
       ) +
       `\n  <p class="note">${esc(scanNote)} The ranges shift with your premiums and deductions, so check your own figures in the calculator above. At higher incomes the ranges are narrower but the drop is larger.</p>`,
     faqs: [
+      {
+        q: "What is the furusato nozei limit for 2026 at my salary?",
+        a: `For a single person (or a couple who both work) on salary only, with social insurance at ${PCT}% of salary, the limit is about ${[3_000_000, 4_000_000, 5_000_000, 6_000_000, 7_000_000, 8_000_000, 10_000_000].map((s) => `${yenEn(quickAt(s))} on a salary of ${yenEn(s)}`).join(", ")}. An exemption for a spouse or for dependents lowers it (see the quick table above). You pay only ¥2,000 yourself as long as the special portion of the resident tax credit stays within 20% of the income-based part of your resident tax; anything above that is out of pocket (${src("furusatoMic")}).`,
+      },
+      {
+        q: "How much do iDeCo or medical expense deductions lower the limit?",
+        a: `More deductions mean a smaller income-based part of resident tax, so the limit goes down too. For a single person with a ¥5,000,000 salary (social insurance ¥750,000), the limit is ${yenEn(c.limit)} with no other deductions, ${yenEn(withIdeco)} with iDeCo contributions of ${yenEn(FURUSATO_FAQ_IDECO)} a year (¥23,000 a month), and ${yenEn(withOther)} with ${yenEn(FURUSATO_FAQ_OTHER)} of other deductions such as medical expenses (all by this calculator, for tax year 2026). The quick table assumes no such deductions, so if you have any, enter them in the calculator above. Tax credits such as the housing loan credit are not covered by this calculator.`,
+      },
       {
         q: "Does everyone's furusato nozei limit go down for 2026?",
         a: `No, only in some income bands. For a single person on salary only with social insurance at ${PCT}%, scanning salaries from ${million(YEAR_SCAN.from)} to ${million(YEAR_SCAN.to)} in steps of ${yenEn(YEAR_SCAN.step)} gives ${num(single.total)} cases: ${num(single.lower)} lower, ${num(single.same)} unchanged and ${num(single.higher)} higher. A single person with a ¥6,000,000 salary, for example, stays at ${yenEn(c600.previous.limit)}.`,
@@ -728,7 +796,7 @@ function furusatoYearPageEn(): PageEn {
         a: `Donations made from January 1 to December 31, 2026 belong to tax year 2026 and are deducted from 2026 income tax and fiscal 2027 resident tax. The higher basic exemption takes effect on December 1, 2026 but applies to the whole of tax year 2026 (${src("kaisei")}; ${src("basic")}).`,
       },
     ],
-    sources: ["localTax202604", "mofKaisetsu", "basic", "salaryDeduction", "incomeTaxLaw", "furusatoMic", "kaisei", "nerima", "ikoma", "rate", "resident"],
+    sources: ["localTax202604", "mofKaisetsu", "basic", "salaryDeduction", "spouse", "incomeTaxLaw", "furusatoMic", "kaisei", "nerima", "ikoma", "rate", "resident"],
     official: ["ntaGuide"],
   };
 }
@@ -790,7 +858,7 @@ ${jsonLd(breadcrumbLd)}
   <p class="brand"><a href="../"><span class="mark" aria-hidden="true">税</span></a><a href="../">setsuzei</a><span class="tag">Tax year 2026 · estimate</span><a class="lang" href="../../${JA_SLUG[p.kind]}/" lang="ja" hreflang="ja">日本語</a></p>
   <p class="crumbs"><a href="../">Full year-end calculator</a> › ${esc(p.short)}</p>
   <h1>${esc(p.h1)}</h1>
-  <p class="lead">${esc(p.lead)}</p>
+  ${p.answer ? `<p class="answer">${p.answer}</p>\n  ` : ""}<p class="lead">${esc(p.lead)}</p>
   <p class="privacy">An estimate for tax year 2026 (Reiwa 8; income from January to December 2026). What you enter is calculated on this page only; it is not sent or stored anywhere.</p>
 </header>
 
@@ -838,7 +906,7 @@ ${jsonLd(breadcrumbLd)}
   <ul class="sources">
     ${p.sources.map((key) => `<li>${src(key)}</li>`).join("\n    ")}
   </ul>
-  <p class="note">Every number was checked against a primary source and is kept in a <a href="${REPO_URL}/blob/main/src/data/2026.ts" rel="noopener">data file with the source URLs</a>. The assumptions, and what is not calculated, are in the <a href="${REPO_URL}/blob/main/README.en.md" rel="noopener">README</a>. English terms follow the NTA's English income tax guide where it has one. Last reviewed: ${LAST_REVIEWED}.</p>
+  <p class="note">Every number was checked against a primary source and is kept in a <a href="${REPO_URL}/blob/main/src/data/2026.ts" rel="noopener">data file with the source URLs</a>. The assumptions, and what is not calculated, are in the <a href="${REPO_URL}/blob/main/README.en.md" rel="noopener">README</a>. English terms follow the NTA's English income tax guide where it has one. Last reviewed: ${reviewedOn(p.kind)}.</p>
 </section>
 
 <nav class="related" aria-label="Other calculators">

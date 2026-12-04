@@ -319,6 +319,10 @@ body.article .placeholder { padding: 24px 12px; }
 .prose li + li { margin-top: 6px; }
 .prose .note { color: var(--muted); font-size: 0.875rem; }
 .formula { padding: 10px 12px; background: var(--sunken); border-left: 3px solid var(--accent); border-radius: 4px; font-weight: 700; }
+.answer { margin: 10px 0 8px; padding: 10px 12px; max-width: 46em; background: var(--sunken); border-left: 3px solid var(--accent); border-radius: 4px; }
+.commands { padding-left: 1.2em; }
+.commands li + li { margin-top: 6px; }
+.commands code { overflow-wrap: anywhere; }
 .table-wrap { overflow-x: auto; margin-bottom: 8px; }
 table.examples { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
 table.examples caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
