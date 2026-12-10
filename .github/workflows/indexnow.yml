@@ -1,0 +1,35 @@
+# 公開ページ（docs/）が変わったら、その URL を IndexNow で Bing などに知らせる。
+#
+# Google は IndexNow を使わない。Google には Search Console（サイトマップと URL 検査）で知らせる（evaluation/outreach.md）。
+# GitHub Pages の公開は main への push のあと 1 分ほどかかるので、公開ページが docs/ と同じ内容になるのを待ってから送る。
+# 送るのは公開している URL とキー（docs/ にある公開ファイル）だけで、秘密の値は使わない。
+# 手でも実行できる（Actions → IndexNow → Run workflow）。
+name: IndexNow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    # フォークからは送らない（キーファイルの場所が合わない）
+    if: github.repository == 'ozko00/setsuzei' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: 公開を待って、URL を IndexNow に送る（200 か 202 以外は失敗）
+        run: node scripts/indexnow.mjs --wait

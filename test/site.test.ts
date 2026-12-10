@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -461,5 +462,27 @@ describe("検索語ごとのページ: リンクと公開まわり", () => {
     const keys = readdirSync(docs).filter((name) => /^[0-9a-f]{32}\.txt$/.test(name));
     assert.equal(keys.length, 1);
     assert.equal(readFileSync(join(docs, keys[0] ?? ""), "utf8"), (keys[0] ?? "").replace(".txt", ""));
+  });
+
+  it("IndexNow に送る内容（scripts/indexnow.mjs --dry-run）: sitemap と同じ URL で、すべてキーファイルの場所の下にある", () => {
+    // github.io ではホスト直下にキーを置けないので keyLocation を使う。このとき送れるのは、キーファイルと同じフォルダの下の URL だけ
+    const script = join(docs, "..", "scripts", "indexnow.mjs");
+    const sent = JSON.parse(execFileSync(process.execPath, [script, "--dry-run"], { encoding: "utf8" })) as {
+      endpoint: string;
+      host: string;
+      key: string;
+      keyLocation: string;
+      urlList: string[];
+    };
+    assert.equal(sent.endpoint, "https://www.bing.com/indexnow");
+    assert.equal(sent.host, new URL(SITE_URL).host);
+    assert.equal(sent.keyLocation, `${SITE_URL}${sent.key}.txt`);
+    assert.ok(existsSync(join(docs, `${sent.key}.txt`)));
+    assert.deepEqual(sent.urlList, siteUrls());
+    for (const url of sent.urlList) assert.ok(url.startsWith(SITE_URL), url);
+  });
+
+  it("Search Console の所有権の確認ファイルを消していない", () => {
+    assert.equal(readFileSync(join(docs, "google3e8f2c28f251b9fb.html"), "utf8").trim(), "google-site-verification: google3e8f2c28f251b9fb.html");
   });
 });
