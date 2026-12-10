@@ -157,3 +157,39 @@ npm のキーワード指定の検索（点検後に測った。点検前は該�
 4. **数日待って確かめる**: 「サイトマップ」の状態と「ページ」（インデックス作成）のレポートを、1 週間ほどあとに見る。
 
 それでも取得できないときの選択肢（オーナーの判断）: (a) `ozko00/ozko00.github.io` のリポジトリを作り、ホスト直下に `robots.txt`（`Sitemap:` 行）を置く。ホスト直下のサイトができることになる。(b) 独自ドメインに移す（報告では、移すと取得できた例が多い）。
+
+## Search Console: sitemap が「取得できませんでした」のまま（2026-12-10 に再調査）と IndexNow
+
+状況（オーナーの確認）: `sitemap.xml` と `sitemap.txt` のどちらも、11-26 から「取得できませんでした」のまま。手動でインデックス登録を頼んだページだけが検索に出ている。
+
+### 確かめたこと（手元から、12-10）
+
+- `sitemap.xml`: 200、`content-type: application/xml`、1,936 バイト、BOM なし、`xmllint` で整形式、公開されている中身は `docs/sitemap.xml` と 1 バイトも違わない。Googlebot の User-Agent・IPv6・gzip でも 200。`http://` は 301 で `https://` へ。`X-Robots-Tag` はない。
+- `sitemap.txt`: 200、`content-type: text/plain; charset=utf-8`。16 件の URL はすべて `https://ozko00.github.io/setsuzei/` の下で、それぞれ 200。
+- `https://ozko00.github.io/robots.txt`（Google が読むホスト直下）は 404 のまま。ブロックにはならない。
+- リンクの経路: 公開サイトのトップから通常の `<a>` をたどると、16 ページすべてに届く。サイト内から各ページへ張られているリンクは、説明ページが 8〜10 本、日英のトップが 39 本ずつ。日英は `hreflang`（`ja`・`en`・`x-default`）と本文のリンクで結ばれている。足すリンクは見つからなかった。
+
+前回（11-29）と同じで、ファイル・ページ・リンクの側に不備は見つからなかった。
+
+### 資料から引いたこと
+
+- Google の John Mueller と Martin Splitt の説明（[Search Engine Journal、2026-10-06](https://www.searchenginejournal.com/google-explains-couldnt-fetch-sitemap-errors/)）: サイトマップが有効で、公開されていて、robots.txt に書かれていても「取得できませんでした」になることがある（Splitt）。理由として Mueller が挙げたのは、ホストの負荷や Google 側の余裕（"we don't have any time to crawl this sitemap file"）、クロールの需要（"the crawl demand is very often based on perceived quality of a website"）、そのサイトマップが要るかどうか。つまりこの表示は、ファイルの不備ではなく「Google がまだ取りに来ていない」場合にも出る。
+- Google の [Sitemaps レポートのヘルプ](https://support.google.com/webmasters/answer/7451001?hl=en): 「取得できませんでした」は、何らかの理由で取得できなかった状態。原因に「クロールの需要が低い」を含む（前回の調査のとおり）。
+- github.io のプロジェクトサイトで同じ状態になった報告（[dev.to の記事](https://dev.to/hexisteme/google-cant-fetch-your-github-pages-sitemap-but-bing-can-a-diagnosis-and-workaround-playbook-512k)、公式の資料ではない）: 289 件の URL がすべて 200 で XML も有効、Bing は同じファイルを読めたのに、Google では 25 日間・数回の再送信でも変わらなかった。インデックスされたのは、リンクでたどれたページと、URL 検査で頼んだページ。原因は外からは確かめられないと書いている。
+- github.io の「部分パスのプロパティだから取得できない」という Google の公式な説明は、今回も見つからなかった。
+
+### 結論
+
+- 原因は、こちらのファイルの不備ではない（確かめた）。Google がサイトマップを取りに来ていない状態で、Google 自身の説明ではクロールの需要・余裕の問題にあたる（資料から。このサイトがそれに当たるかは、外からは確かめられない）。
+- サイトマップの削除や再送信で直ったという確かな報告はない。**再送信は不要**。そのままにしておけば、Google は取得を試み続ける。
+- Google に見つけてもらう経路として効いているのは、(1) サイト内のリンク（すでに全ページに届く）、(2) URL 検査の「インデックス登録をリクエスト」（1 日の上限あり）、(3) 外からのリンク。GitHub の README からのリンクには `rel="nofollow"` が付くので、(3) には数えにくい。
+- それでも変えたいときの選択肢は前回と同じ（ホスト直下のサイトを作る、独自ドメインに移す）。どちらもオーナーの判断。
+
+### IndexNow（Bing など向け）
+
+Google は IndexNow を使わないので、これは Bing などに向けた別の経路。
+
+- 仕組み（[IndexNow の仕様](https://www.indexnow.org/documentation)）: キーファイルをホスト直下に置けないときは、同じホストの別の場所に置き、送るたびに `keyLocation` で場所を伝える。このとき送れるのは、キーファイルと同じフォルダの下の URL だけ。github.io のプロジェクトサイトはこの形になる（キーは `docs/9edbcaba909aaa282a94316ad38fa02c.txt`、URL はすべて `/setsuzei/` の下）。1 つの検索エンジンに送れば、参加しているほかの検索エンジンにも共有される。
+- 送った結果（12-10）: 16 件を `https://www.bing.com/indexnow` と `https://api.indexnow.org/indexnow` に `keyLocation` つきで POST し、どちらも **200**（受け取った）。200 は「受け取った」という意味で、インデックスされることの約束ではない。
+- 続け方: `scripts/indexnow.mjs`（`--dry-run` で送る内容だけ出す）。`docs/` が変わって main に入ると、`.github/workflows/indexnow.yml` が公開を待ってから送る（200・202 以外は失敗にする）。手でも実行できる。
+- 確かめられないこと: Bing が実際にクロール・インデックスしたかは、Bing Webmaster Tools（オーナーの登録が要る）でないと見られない。
