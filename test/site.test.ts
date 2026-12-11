@@ -10,9 +10,15 @@ import {
   CROSS_CHECKS,
   EXAMPLE_INCOMES,
   exampleInput,
+  FILING_EXAMPLE,
+  filingFields,
   furusatoRows,
   IDECO_FULL,
   KYOSAI_FULL,
+  MEDICAL_EXAMPLE,
+  PAGE_KINDS,
+  JA_SLUG,
+  EN_SLUG,
   pageLinks,
   renderSite,
   REPO_URL,
@@ -373,6 +379,189 @@ describe("早見表と冒頭の結論: 数字は計算コアの結果で、ペ�
     const withOther = calculate({ ...input, otherDeductions: 100_000 }).measures.furusato.limit;
     assert.ok(withIdeco < 57_000 && withOther < 57_000);
     assert.ok(YEAR.includes(`（月 23,000 円）あると ${yen(withIdeco)}、医療費控除などの所得控除が 10 万円あると ${yen(withOther)} です`));
+  });
+});
+
+describe("どのページも同じ形: 冒頭の結論・早見表・同じ数字を出すコマンド・CLI と MCP の案内", () => {
+  const siteEn = renderSiteEn();
+  const ja = (kind: (typeof PAGE_KINDS)[number]): string => site.get(`${JA_SLUG[kind]}/index.html`) ?? "";
+  const en = (kind: (typeof PAGE_KINDS)[number]): string => siteEn.get(`en/${EN_SLUG[kind]}/index.html`) ?? "";
+  const tableCells = (html: string, caption: string): string[][] => {
+    const start = html.indexOf(`<caption>${caption}`);
+    assert.ok(start >= 0, caption);
+    const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(html.slice(start))?.[1] ?? "";
+    return [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((row) =>
+      [...(row[1] ?? "").matchAll(/<t[hd][^>]*>([^<]*)<\/t[hd]>/g)].map((c) => c[1] ?? ""),
+    );
+  };
+  /** ページに書いたコマンドを、CLI と同じ変換（flagsToInput）に通して計算する。値を取らないフラグ（--filing・--json）は読み飛ばす */
+  const run = (command: string): ReturnType<typeof calculate> => {
+    const words = command.split(" ").filter((w) => w !== "--filing" && w !== "--json");
+    assert.deepEqual(words.slice(0, 2), ["npx", "setsuzei"]);
+    const flags: Record<string, string> = {};
+    for (let i = 2; i < words.length; i += 2) {
+      assert.match(words[i] ?? "", /^--[a-z-]+$/);
+      flags[(words[i] ?? "").slice(2)] = words[i + 1] ?? "";
+    }
+    return calculate(flagsToInput(flags as InputFlags) as TaxInput);
+  };
+  const jaCommand = (html: string): [string, string] => {
+    const found = [...html.matchAll(/<li><code>(npx setsuzei [^<]*)<\/code> → ([\d,]+ 円)/g)];
+    assert.equal(found.length, 1);
+    return [found[0]?.[1] ?? "", found[0]?.[2] ?? ""];
+  };
+  const enCommand = (html: string): [string, number] => {
+    const found = [...html.matchAll(/<li><code>(npx setsuzei [^<]*)<\/code> → [^\n]*?([\d,]+)<\/li>/g)];
+    assert.equal(found.length, 1);
+    return [found[0]?.[1] ?? "", Number((found[0]?.[2] ?? "").replace(/,/g, ""))];
+  };
+
+  it("どのページも、h1 のすぐあとに結論（太字で始まる）があり、早見表（#quick）へ案内している。日本語版と英語版", () => {
+    for (const kind of PAGE_KINDS) {
+      for (const html of [ja(kind), en(kind)]) {
+        const answer = /<h1>[^<]*<\/h1>\n  <p class="answer">([\s\S]*?)<\/p>\n  <p class="lead">/.exec(html)?.[1] ?? "";
+        assert.match(answer, /^<strong>/, kind);
+        assert.match(answer, /<a href="#quick">/, kind);
+        assert.equal([...html.matchAll(/<h3 id="quick">/g)].length, 1, kind);
+        assert.match(answer, /\d/, kind);
+      }
+    }
+  });
+
+  it("どのページにも、計算エンジンが OSS で CLI・MCP サーバーから使えることを、リポジトリへのリンクつきで書いている", () => {
+    for (const kind of PAGE_KINDS) {
+      assert.match(ja(kind), /<h2>同じ計算を CLI・MCP サーバーで使う<\/h2>/, kind);
+      assert.match(en(kind), /<h2>Use the same calculation from the CLI or an MCP server<\/h2>/, kind);
+      for (const html of [ja(kind), en(kind)]) {
+        assert.ok(html.includes(`<a href="${REPO_URL}" rel="noopener">GitHub（ozko00/setsuzei）</a>`) || html.includes(`<a href="${REPO_URL}" rel="noopener">GitHub (ozko00/setsuzei)</a>`), kind);
+        assert.match(html, /<code>npx setsuzei<\/code>/, kind);
+        assert.match(html, /<code>setsuzei mcp<\/code>/, kind);
+        assert.match(html, /MIT License/, kind);
+        // 事実を書く。スターを頼まない
+        assert.doesNotMatch(html, /スター|star (us|this|the repo)|give (us )?a star/i, kind);
+      }
+    }
+  });
+
+  it("小規模企業共済の早見表: 上限まで支払ったときの所得税・住民税の減る額は、掛金あり・なしの税額の差", () => {
+    const table = tableCells(ja("kyosai"), "所得別: 小規模企業共済を上限（月 70,000 円・年 84 万円）まで支払ったときの節税額");
+    assert.equal(table.length, EXAMPLE_INCOMES.length);
+    EXAMPLE_INCOMES.forEach((income, i) => {
+      const base = { businessRevenue: income, blueReturn: "65", socialInsurance: income * 0.15 } as const;
+      const before = calculate(base).baseline;
+      const after = calculate({ ...base, kyosaiPaid: KYOSAI_FULL }).baseline;
+      const incomeTax = before.incomeTax.total - after.incomeTax.total;
+      const residentTax = before.residentTax.total - after.residentTax.total;
+      const total = before.totalTax - after.totalTax;
+      assert.equal(incomeTax + residentTax, total);
+      assert.deepEqual(table[i], [manLabel(income), yen(KYOSAI_FULL), yen(incomeTax), yen(residentTax), yen(total), `${Math.round((total / KYOSAI_FULL) * 1000) / 10}%`]);
+      assert.ok(total > 0 && total < KYOSAI_FULL);
+    });
+    // 冒頭の結論の金額は、早見表の「合計」と同じ
+    const totalAt = (income: number): string => table[EXAMPLE_INCOMES.indexOf(income as (typeof EXAMPLE_INCOMES)[number])]?.[4] ?? "";
+    assert.ok(ja("kyosai").includes(`所得 300 万円で年 ${totalAt(3_000_000)}、500 万円で年 ${totalAt(5_000_000)}、800 万円で年 ${totalAt(8_000_000)} 減ります`));
+  });
+
+  it("ページに書いたコマンドを実行すると、横に書いた金額になる（小規模企業共済・ふるさと納税・青色申告・医療費・確定申告書。日本語版と英語版）", () => {
+    const e500 = { businessRevenue: 5_000_000, blueReturn: "65", socialInsurance: 750_000 } as const;
+    const tax = (input: TaxInput): number => calculate(input).baseline.totalTax;
+    const filingPayable = (r: ReturnType<typeof calculate>): number => r.filing.entries.find((e) => e.sheet === "first" && e.field === "㊿")?.amount ?? -1;
+    const cases: { kind: (typeof PAGE_KINDS)[number]; command: string; read: (r: ReturnType<typeof calculate>) => number; expected: number }[] = [
+      {
+        kind: "kyosai",
+        command: "npx setsuzei --revenue 500万 --blue 65 --social-insurance 75万 --kyosai-add 84万",
+        read: (r) => r.measures.kyosai.saving.total,
+        expected: tax(e500) - tax({ ...e500, kyosaiPaid: KYOSAI_FULL }),
+      },
+      {
+        kind: "furusato",
+        command: "npx setsuzei --revenue 500万 --blue 65 --social-insurance 75万",
+        read: (r) => r.measures.furusato.limit,
+        expected: calculate(e500).measures.furusato.limit,
+      },
+      {
+        kind: "blue",
+        command: "npx setsuzei --revenue 500万 --blue none --social-insurance 75万",
+        read: (r) => r.measures.blueReturn.options.find((o) => o.level === "65")?.savingVsCurrent.total ?? -1,
+        expected: tax({ ...e500, blueReturn: "none" }) - tax(e500),
+      },
+      {
+        kind: "medical",
+        command: "npx setsuzei --revenue 500万 --blue 65 --social-insurance 75万 --medical 20万",
+        read: (r) => r.deductionDetails.medical.saving.total,
+        expected: tax(e500) - tax({ ...e500, medicalExpenses: MEDICAL_EXAMPLE }),
+      },
+      {
+        kind: "filing",
+        command: "npx setsuzei --revenue 500万 --blue 65 --social-insurance 75万 --ideco-paid 27.6万 --furusato-paid 5万 --medical 15万 --life-new 8万 --filing",
+        read: filingPayable,
+        expected: filingPayable(calculate(FILING_EXAMPLE)),
+      },
+    ];
+    for (const { kind, command, read, expected } of cases) {
+      const [jaCmd, jaAmount] = jaCommand(ja(kind));
+      assert.equal(jaCmd, command, kind);
+      assert.equal(read(run(jaCmd)), expected, kind);
+      assert.equal(jaAmount, yen(expected), kind);
+      assert.ok(expected > 0, kind);
+      // 英語版: 金額は数字だけ、--json を付ける。日本語版と同じ入力・同じ結果
+      const [enCmd, enAmount] = enCommand(en(kind));
+      assert.match(enCmd, / --json$/, kind);
+      assert.deepEqual(run(enCmd).baseline, run(jaCmd).baseline, kind);
+      assert.equal(read(run(enCmd)), expected, kind);
+      assert.equal(enAmount, expected, kind);
+    }
+    // 確定申告書のページのコマンドは、記入例（FILING_EXAMPLE）と同じ入力
+    assert.deepEqual(run(cases[4]?.command ?? "").baseline, calculate(FILING_EXAMPLE).baseline);
+  });
+
+  it("本文の冒頭で引いている金額（ふるさと納税・青色申告・医療費）も計算コアの結果", () => {
+    const limit = (income: number): string => yen(calculate(exampleInput(income)).measures.furusato.limit);
+    assert.ok(ja("furusato").includes(`300 万円・独身で ${limit(3_000_000)}、500 万円で ${limit(5_000_000)}、800 万円で ${limit(8_000_000)} です。`));
+    const b = blueRows().find((r) => r.income === 5_000_000);
+    assert.ok(b);
+    assert.ok(ja("blue").includes(`10 万円の控除で年 ${yen(b.s10)}、55 万円で年 ${yen(b.s55)}、65 万円で年 ${yen(b.s65)} 減ります。</strong>55 万円と 65 万円の差は年 ${yen(b.diff65vs55)} です`));
+    // 医療費: 通常の控除が有利になる分かれ目 = 足切り額 + セルフメディケーション税制の控除額（3 万円 − 12,000 円）
+    const floor = calculate(exampleInput(5_000_000, { medicalExpenses: MEDICAL_EXAMPLE })).deductionDetails.medical.normal.floor;
+    assert.equal(floor, 100_000);
+    assert.ok(ja("medical").includes(`医療費（補てん後）が ${yen(floor + 30_000 - 12_000)}を超えると通常の医療費控除のほうが有利です`));
+  });
+
+  it("確定申告書のページ: 冒頭の結論と早見表の欄の番号は、計算コアの対応表（filing.entries）の番号", () => {
+    const b = filingFields();
+    // 国税庁の「令和８年分の所得税等の確定申告書（案）」第一表で確かめた番号（2026-12-11）
+    assert.deepEqual(b, {
+      revenue: "㋐", income: "①", salary: "㋔", salaryIncome: "⑥", social: "⑬", mutual: "⑭", life: "⑮",
+      spouse: "㉑・㉒", dependents: "㉓", basic: "㉕", medical: "㉘", donation: "㉙", taxable: "㉛", payable: "㊿",
+    });
+    const html = ja("filing");
+    assert.ok(html.includes(`フリーランスの売上は${b.revenue}、事業所得は${b.income}、社会保険料控除は${b.social}、iDeCo・小規模企業共済の掛金は${b.mutual}、生命保険料控除は${b.life}、医療費控除は${b.medical}、ふるさと納税（寄附金控除）は${b.donation}に書きます。`));
+    const quick = tableCells(html, "書くもの別: 確定申告書（令和8年分・案）のどの欄に書くか");
+    const enQuick = tableCells(en("filing"), "By item: which box of the final return (tax year 2026 draft) it goes in");
+    assert.equal(quick.length, 13);
+    assert.equal(enQuick.length, quick.length);
+    const boxes = (cell: string): string[] => cell.match(/[㋐-㋾①-⑳㉑-㉟㊱-㊿]/g) ?? [];
+    quick.forEach((row, i) => {
+      // 日本語版と英語版で、同じ行に同じ欄の番号
+      assert.deepEqual(boxes(enQuick[i]?.[1] ?? ""), boxes(row[1] ?? ""), row[0]);
+    });
+    // 記入例の表（計算コアが出した欄）に出てくる番号は、早見表の番号と食い違わない
+    const used = new Set(quick.flatMap((row) => boxes(row[1] ?? "")));
+    for (const entry of calculate(FILING_EXAMPLE).filing.entries) {
+      if (entry.sheet !== "first" || !entry.field) continue;
+      if (["社会保険料", "小規模企業共済等掛金", "生命保険料", "基礎", "医療費", "寄附金"].includes(entry.label)) assert.ok(used.has(entry.field), entry.label);
+    }
+  });
+
+  it("英語版の題名は 100 文字以内、説明文は 300 文字以内で、どちらも数字（年分や金額）が入っている", () => {
+    for (const kind of PAGE_KINDS) {
+      const title = /<title>([^<]*)<\/title>/.exec(en(kind))?.[1] ?? "";
+      const description = /<meta name="description" content="([^"]*)"/.exec(en(kind))?.[1] ?? "";
+      assert.ok(title.length <= 100 && /2026/.test(title), `${kind}: ${title}`);
+      assert.ok(description.length >= 120 && description.length <= 300 && /\d/.test(description), `${kind}: ${description.length}`);
+    }
+    // 日本語版の題名にも年分が入っている
+    for (const kind of PAGE_KINDS) assert.match(/<title>([^<]*)<\/title>/.exec(ja(kind))?.[1] ?? "", /令和8年分/, kind);
   });
 });
 

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>医療費控除とセルフメディケーション税制、どっちが得？ 税額で比べる計算機（令和8年分）｜ setsuzei</title>
-<meta name="description" content="医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。10 万円（所得 200 万円未満は 5%）を超えた医療費と、12,000 円を超えた対象の市販薬の控除を税額で比べ、住民税の分と確定申告書の欄も出します。入力は送信しません。">
+<title>医療費控除とセルフメディケーション税制、どっちが得？ 所得別の分かれ目を計算（令和8年分）｜ setsuzei</title>
+<meta name="description" content="医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。医療費は 10 万円（所得 200 万円未満は 5%）、対象の市販薬は 12,000 円を超えた分が控除です。対象の薬が 3 万円なら、医療費 118,000 円が分かれ目（所得 500 万円の例）。入力は送信しません。">
 <link rel="canonical" href="https://ozko00.github.io/setsuzei/iryohi-kojo-self-medication/">
 <link rel="alternate" hreflang="ja" href="https://ozko00.github.io/setsuzei/iryohi-kojo-self-medication/">
 <link rel="alternate" hreflang="en" href="https://ozko00.github.io/setsuzei/en/medical-expense-deduction-self-medication/">
@@ -16,8 +16,8 @@
 <meta property="og:locale" content="ja_JP">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:url" content="https://ozko00.github.io/setsuzei/iryohi-kojo-self-medication/">
-<meta property="og:title" content="医療費控除とセルフメディケーション税制、どっちが得？ 税額で比べる計算機（令和8年分）｜ setsuzei">
-<meta property="og:description" content="医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。10 万円（所得 200 万円未満は 5%）を超えた医療費と、12,000 円を超えた対象の市販薬の控除を税額で比べ、住民税の分と確定申告書の欄も出します。入力は送信しません。">
+<meta property="og:title" content="医療費控除とセルフメディケーション税制、どっちが得？ 所得別の分かれ目を計算（令和8年分）｜ setsuzei">
+<meta property="og:description" content="医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。医療費は 10 万円（所得 200 万円未満は 5%）、対象の市販薬は 12,000 円を超えた分が控除です。対象の薬が 3 万円なら、医療費 118,000 円が分かれ目（所得 500 万円の例）。入力は送信しません。">
 <meta property="og:image" content="https://ozko00.github.io/setsuzei/img/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,7 +25,7 @@
 <meta name="theme-color" content="#0b6b57">
 <link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"医療費控除とセルフメディケーション税制、どっちが得かを税額で計算する","url":"https://ozko00.github.io/setsuzei/iryohi-kojo-self-medication/","description":"医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。10 万円（所得 200 万円未満は 5%）を超えた医療費と、12,000 円を超えた対象の市販薬の控除を税額で比べ、住民税の分と確定申告書の欄も出します。入力は送信しません。","inLanguage":"ja","applicationCategory":"FinanceApplication","operatingSystem":"Any","browserRequirements":"JavaScript が必要です","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"license":"https://opensource.org/license/mit","codeRepository":"https://github.com/ozko00/setsuzei"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"医療費控除とセルフメディケーション税制、どっちが得かを税額で計算する","url":"https://ozko00.github.io/setsuzei/iryohi-kojo-self-medication/","description":"医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。医療費は 10 万円（所得 200 万円未満は 5%）、対象の市販薬は 12,000 円を超えた分が控除です。対象の薬が 3 万円なら、医療費 118,000 円が分かれ目（所得 500 万円の例）。入力は送信しません。","inLanguage":"ja","applicationCategory":"FinanceApplication","operatingSystem":"Any","browserRequirements":"JavaScript が必要です","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"license":"https://opensource.org/license/mit","codeRepository":"https://github.com/ozko00/setsuzei"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"医療費控除とセルフメディケーション税制は、両方使えますか？","acceptedAnswer":{"@type":"Answer","text":"使えません。どちらか一方を選びます。申告したあとに、更正の請求や修正申告で選び直すこともできません（国税庁 No.1129 セルフメディケーション税制）。計算機は両方の税額を出し、少ないほうを示します。"}},{"@type":"Question","name":"医療費が 10 万円に届かなければ、医療費控除は使えませんか？","acceptedAnswer":{"@type":"Answer","text":"総所得金額等が 200 万円未満なら、引く額は 10 万円ではなく総所得金額等の 5% です（国税庁 No.1120 医療費を支払ったとき（医療費控除））。上の表の前提で所得 150 万円なら、総所得金額等は 850,000 円で、足切り額は 42,500 円です。フリーランスは青色申告特別控除の後の所得で判定するので、売上が多くても足切りが下がることがあります。"}},{"@type":"Question","name":"フリーランスは、どちらを選ぶことが多いですか？","acceptedAnswer":{"@type":"Answer","text":"大きな病気やけががなく、医療費が足切り額をあまり超えない年は、セルフメディケーション税制のほうが控除額が大きくなりがちです。上の表の前提で所得 500 万円なら、医療費（補てん後）が 118,000 円を超えると通常の医療費控除のほうが有利になります（対象の薬が 3 万円の場合）。ただしセルフメディケーション税制は、健康診断などを受けていないと使えません。"}},{"@type":"Question","name":"医療費控除で、いくら戻ってきますか？","acceptedAnswer":{"@type":"Answer","text":"控除額 × 税率です。上の表の前提で所得 500 万円の人が医療費 20 万円を払った場合、所得税と翌年度の住民税を合わせて 20,200 円減ります。フリーランスは源泉徴収がないことが多く、「戻る」のではなく、確定申告で納める税額が減ります。"}},{"@type":"Question","name":"確定申告書のどこに書きますか？","acceptedAnswer":{"@type":"Answer","text":"第一表の㉘「医療費」に控除額を書きます。セルフメディケーション税制のときは、その横の「区分」の欄に 1 を書きます。明細書（医療費控除の明細書か、セルフメディケーション税制の明細書）を作って添えます（国税庁 確定申告の手引き（令和7年分）医療費控除）。欄の番号は令和8年分の確定申告書（案）で確かめています（国税庁 令和８年分の所得税等の確定申告書（案））。確定申告書のどこに書くかのページで、ほかの欄も確かめられます。"}}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"setsuzei","item":"https://ozko00.github.io/setsuzei/"},{"@type":"ListItem","position":2,"name":"医療費控除とセルフメディケーション税制の比較","item":"https://ozko00.github.io/setsuzei/iryohi-kojo-self-medication/"}]}</script>
 </head>
@@ -35,6 +35,7 @@
   <p class="brand"><a href="../"><span class="mark" aria-hidden="true">税</span></a><a href="../">setsuzei</a><span class="tag">令和8年分・概算</span><a class="lang" href="../en/medical-expense-deduction-self-medication/" lang="en" hreflang="en">English</a></p>
   <p class="crumbs"><a href="../">年内にやることをまとめて計算</a> › 医療費控除とセルフメディケーション税制の比較</p>
   <h1>医療費控除とセルフメディケーション税制、どっちが得かを税額で計算する</h1>
+  <p class="answer"><strong>医療費控除は「医療費 − 補てんされる額 − 10 万円（総所得金額等が 200 万円未満なら、その 5%）」（最高 200 万円）、セルフメディケーション税制は「対象の市販薬の購入費 − 12,000 円」（最高 88,000 円）で、どちらか一方を選びます。控除額が大きいほうが得です。</strong>所得 500 万円のフリーランスで対象の薬が 3 万円なら、医療費（補てん後）が 118,000 円を超えると通常の医療費控除のほうが有利です（<a href="#quick">下の早見表</a>の前提）。</p>
   <p class="lead">2 つは選択で、併用できません。どちらが得かは「控除額 × 税率」で決まり、所得が少ない人は医療費の足切りが 10 万円より低くなります。医療費と対象の薬の購入費を入れると、両方の控除額と税額を出し、少ないほうを示します。</p>
   <p class="privacy">令和8年分（2026年分）の概算です。入力した内容はこのページの中だけで計算し、どこにも送信・保存しません。</p>
 </header>
@@ -98,6 +99,7 @@
 
 <section>
   <h2>計算例</h2>
+  <h3 id="quick">早見表: 所得別の足切り額と分かれ目</h3>
   <div class="table-wrap">
     <table class="examples">
       <caption>所得別の足切り額と、セルフメディケーション税制（対象の薬 3 万円 → 控除 18,000 円）との分かれ目（令和8年分）</caption>
@@ -113,6 +115,10 @@
     </table>
   </div>
   <p class="note">表の前提: 給与収入のないフリーランス、青色申告特別控除 65 万円、扶養親族なし、社会保険料は所得（売上 − 経費）の 15% と仮定。令和8年分の所得税と、令和9年度の住民税で計算しています。社会保険料や家族構成で結果は変わるので、自分の数字は上の計算機に入れてください。 「通常の控除が有利になる医療費」は、控除額がセルフメディケーション税制の 18,000 円を上回る医療費（補てん後）です。控除額が同じなら税額も同じです。</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。所得 500 万円の行の「医療費 20 万円で減る税額」は、次のコマンドの「医療費控除で減る税額」です。</p>
+  <ul class="commands">
+    <li><code>npx setsuzei --revenue 500万 --blue 65 --social-insurance 75万 --medical 20万</code> → 20,200 円</li>
+  </ul>
 </section>
 
 <section>
@@ -140,7 +146,12 @@
     <li><a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2260.htm" rel="noopener noreferrer">国税庁 No.2260 所得税の税率</a></li>
     <li><a href="https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/150790_06.html" rel="noopener noreferrer">総務省 個人住民税</a></li>
   </ul>
-  <p class="note">数値はすべて一次情報で確かめ、<a href="https://github.com/ozko00/setsuzei/blob/main/src/data/2026.ts" rel="noopener">出典の URL を付けたデータファイル</a>にまとめています。計算の前提と、計算していないものは <a href="https://github.com/ozko00/setsuzei#何を計算し何を計算しないか" rel="noopener">README</a> にあります。内容の最終確認日: 2026-11-28。</p>
+  <p class="note">数値はすべて一次情報で確かめ、<a href="https://github.com/ozko00/setsuzei/blob/main/src/data/2026.ts" rel="noopener">出典の URL を付けたデータファイル</a>にまとめています。計算の前提と、計算していないものは <a href="https://github.com/ozko00/setsuzei#何を計算し何を計算しないか" rel="noopener">README</a> にあります。内容の最終確認日: 2026-12-11。</p>
+</section>
+
+<section>
+  <h2>同じ計算を CLI・MCP サーバーで使う</h2>
+  <p>このページの計算エンジンはオープンソース（MIT License）で、ソースコードとテストを <a href="https://github.com/ozko00/setsuzei" rel="noopener">GitHub（ozko00/setsuzei）</a>で公開しています。ブラウザのほかに、コマンドライン（<code>npx setsuzei</code>、Node.js 20 以上）と、Claude などの AI エージェントから呼び出す MCP サーバー（<code>setsuzei mcp</code>）でも同じ計算ができます。計算は手元のコンピューターの中で行います。入れ方は <a href="https://github.com/ozko00/setsuzei#エージェントに入れる" rel="noopener">README の「エージェントに入れる」</a>にあります。</p>
 </section>
 
 <nav class="related" aria-label="ほかの計算">

@@ -359,6 +359,47 @@ export function idecoCommand(): { flags: CommandFlag[]; saving: number } {
   };
 }
 
+/** 小規模企業共済を上限（月 70,000 円 × 12 か月）まで支払ったときの、所得別の節税額の内訳 */
+export function kyosaiFullRows(): { income: number; incomeTax: number; residentTax: number; total: number; percent: string }[] {
+  return EXAMPLE_INCOMES.map((income) => {
+    const { saving } = example(income, { kyosaiAdditional: KYOSAI_FULL }).measures.kyosai;
+    return {
+      income,
+      incomeTax: saving.incomeTax,
+      residentTax: saving.residentTax,
+      total: saving.total,
+      percent: `${Math.round((saving.total / KYOSAI_FULL) * 1000) / 10}%`,
+    };
+  });
+}
+
+/** 計算例の「所得 500 万円」の入力を CLI で指定するときのフラグ（exampleInput と同じ前提） */
+const COMMAND_INCOME = 5_000_000;
+const exampleFlags = (blue: "none" | "65" = "65"): CommandFlag[] => [
+  ["revenue", COMMAND_INCOME],
+  ["blue", blue],
+  ["social-insurance", (COMMAND_INCOME * EXAMPLE_SOCIAL_INSURANCE_PERCENT) / 100],
+];
+
+/** 小規模企業共済の表の「所得 500 万円」の行を出すコマンドと、その結果 */
+export function kyosaiCommand(): { flags: CommandFlag[]; saving: number } {
+  return {
+    flags: [...exampleFlags(), ["kyosai-add", KYOSAI_FULL]],
+    saving: example(COMMAND_INCOME, { kyosaiAdditional: KYOSAI_FULL }).measures.kyosai.saving.total,
+  };
+}
+
+/** ふるさと納税（フリーランス）の表の「所得 500 万円・独身」を出すコマンドと、その結果 */
+export function furusatoFreelanceCommand(): { flags: CommandFlag[]; limit: number } {
+  return { flags: exampleFlags(), limit: example(COMMAND_INCOME).measures.furusato.limit };
+}
+
+/** 青色申告特別控除の表の「所得 500 万円」の行（白色 → 65 万円）を出すコマンドと、その結果 */
+export function blueCommand(): { flags: CommandFlag[]; s65: number } {
+  const options = example(COMMAND_INCOME, { blueReturn: "none" }).measures.blueReturn.options;
+  return { flags: exampleFlags("none"), s65: options.find((o) => o.level === "65")?.savingVsCurrent.total ?? 0 };
+}
+
 const scanRangeText = (scan: YearScan): string =>
   scan.ranges.map((r) => `${man(r.from)}〜${man(r.to)}（最大 ${yen(r.maxDrop)}）`).join("、");
 
@@ -458,16 +499,23 @@ function buildPages(): PageDef[] {
   const idecoFull = idecoFullRows();
   const idecoFullAt = (income: number): number => idecoFull.find((r) => r.income === income)?.total ?? 0;
   const idecoCmd = idecoCommand();
+  const fAt = (income: number): number => f.find((r) => r.income === income)?.single ?? 0;
+  const furusatoCmd = furusatoFreelanceCommand();
+  const kyosaiFull = kyosaiFullRows();
+  const kyosaiFullAt = (income: number): number => kyosaiFull.find((r) => r.income === income)?.total ?? 0;
+  const kyosaiCmd = kyosaiCommand();
+  const blueCmd = blueCommand();
 
   return [
     {
       slug: "furusato-nozei-freelance",
       kind: "furusato",
       keyword: "ふるさと納税 上限 計算 フリーランス",
-      title: "ふるさと納税の上限を計算（フリーランス・個人事業主）令和8年分 ｜ setsuzei",
+      title: "ふるさと納税の上限を計算（フリーランス・個人事業主）所得別の早見表つき・令和8年分 ｜ setsuzei",
       h1: "ふるさと納税の上限額を計算する（フリーランス・個人事業主）",
       description:
-        "ふるさと納税の上限額を、フリーランス・個人事業主の売上と経費から計算します。令和8年分の基礎控除の引上げを反映。iDeCo や小規模企業共済で上限がいくら下がるかもわかります。入力は送信しません。",
+        `ふるさと納税の上限を、フリーランス・個人事業主の売上と経費から計算します。令和8年分の目安は、所得 300 万円・独身で ${yen(fAt(3_000_000))}、500 万円で ${yen(fAt(5_000_000))}（青色申告 65 万円・社会保険料 ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% の前提）。iDeCo や小規模企業共済でいくら下がるかも出します。入力は送信しません。`,
+      answer: `<strong>フリーランス・個人事業主のふるさと納税の上限の目安（令和8年分・2026年中の寄附）は、所得（売上 − 経費）300 万円・独身で ${yen(fAt(3_000_000))}、500 万円で ${yen(fAt(5_000_000))}、800 万円で ${yen(fAt(8_000_000))} です。</strong>青色申告特別控除 65 万円、社会保険料を所得の ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% とした場合の額で、扶養する家族や iDeCo の掛金があると下がります（<a href="#quick">下の早見表</a>）。`,
       lead: "会社員向けの早見表は「年収」で引きますが、フリーランスの上限は所得（売上 − 経費）と所得控除で決まります。売上と経費を入れると、自己負担がおおむね 2,000 円で済む寄附額の上限の目安を出します。",
       extraFields: [
         field("furusato-paid", "ふるさと納税の寄附済み額", "今年すでに寄附した合計", "例: 3万"),
@@ -485,11 +533,17 @@ function buildPages(): PageDef[] {
     <li>この計算機は目安を 1,000 円未満切り捨てで出します。確定申告をする前提です。フリーランスは確定申告をするので、ワンストップ特例は使えません（特例の対象は「確定申告の不要な給与所得者等」です。${link("furusatoMic", "総務省の説明")}）。</li>
   </ul>`,
       examples:
+        `<h3 id="quick">早見表: フリーランスの所得別の上限</h3>\n  ` +
         table(
           "所得別のふるさと納税の上限の目安（令和8年分）",
           ["所得（売上 − 経費）", "独身", "配偶者（所得なし）と高校生 1 人", `独身で iDeCo を年 ${man(IDECO_FULL)} 拠出`],
           f.map((r) => [man(r.income), yen(r.single), yen(r.family), yen(r.withIdeco)]),
-        ) + `\n  <p class="note">${esc(EXAMPLE_NOTE)}</p>`,
+        ) +
+        `\n  <p class="note">${esc(EXAMPLE_NOTE)}</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。所得 500 万円・独身の欄は、次のコマンドの「控除上限額の目安（年間）」です。</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(furusatoCmd.flags))}</code> → ${yen(furusatoCmd.limit)}</li>
+  </ul>`,
       faqs: [
         {
           q: "ふるさと納税をすると、手元に残るお金は増えますか？",
@@ -518,10 +572,10 @@ function buildPages(): PageDef[] {
       slug: "ideco-kojin-jigyonushi",
       kind: "ideco",
       keyword: "iDeCo 節税 シミュレーション 個人事業主",
-      title: "iDeCo の節税額シミュレーション（個人事業主・フリーランス）令和8年分 ｜ setsuzei",
+      title: `iDeCo の節税額シミュレーション（個人事業主）: 月 ${yen(idecoLimitMonthly)}でいくら減る？ 所得別の早見表（令和8年分）｜ setsuzei`,
       h1: "iDeCo の節税額をシミュレーションする（個人事業主・フリーランス）",
       description:
-        `iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。掛金の上限は月 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）。上限まで拠出したときの所得別の節税額の早見表つき。所得税と住民税を令和8年分の税率と基礎控除で計算します。入力は送信しません。`,
+        `iDeCo の節税額を、個人事業主・フリーランスの売上と経費からシミュレーションします。上限の月 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）を拠出すると、所得 500 万円で年 ${yen(idecoFullAt(5_000_000))} 減ります（所得税 + 住民税。令和8年分）。所得別の早見表と、受取時の課税の説明つき。入力は送信しません。`,
       answer: `<strong>個人事業主・フリーランス（国民年金の第1号被保険者）の iDeCo の掛金は、月 5,000 円から月 ${yen(idecoLimitMonthly)}（年 ${man(IDECO_FULL)}）までです。</strong>上限まで 12 か月拠出すると、所得税と住民税が合わせて、所得 300 万円で年 ${yen(idecoFullAt(3_000_000))}、500 万円で年 ${yen(idecoFullAt(5_000_000))}、800 万円で年 ${yen(idecoFullAt(8_000_000))} 減ります（<a href="#quick">下の早見表</a>の前提）。`,
       lead: "掛金は全額が所得控除になります。売上と経費を入れると、あなたの所得で所得税と住民税がいくら減るかを出します。",
       extraFields: [
@@ -594,10 +648,11 @@ function buildPages(): PageDef[] {
       slug: "shokibo-kyosai-setsuzei",
       kind: "kyosai",
       keyword: "小規模企業共済 節税額 シミュレーション",
-      title: "小規模企業共済の節税額シミュレーション（売上と経費から計算）令和8年分 ｜ setsuzei",
+      title: `小規模企業共済の節税額シミュレーション: 年 ${man(KYOSAI_FULL)}でいくら減る？ 所得別の早見表（令和8年分）｜ setsuzei`,
       h1: "小規模企業共済の節税額をシミュレーションする",
       description:
-        "小規模企業共済の節税額を、売上と経費からシミュレーションします。掛金（月 1,000〜70,000 円）で所得税と住民税がいくら減るかを、令和8年分の税率と基礎控除で計算。年末までの残り枠にも対応。入力は送信しません。",
+        `小規模企業共済の節税額を、売上と経費からシミュレーションします。掛金は月 1,000〜${yen(kyosaiLimitMonthly)}。上限の年 ${man(KYOSAI_FULL)}を支払うと、所得 500 万円の個人事業主で年 ${yen(kyosaiFullAt(5_000_000))} 減ります（所得税 + 住民税。令和8年分）。所得別の早見表と、任意解約の注意点つき。入力は送信しません。`,
+      answer: `<strong>小規模企業共済の掛金は月 1,000 円〜${yen(kyosaiLimitMonthly)}（500 円単位。年 ${man(KYOSAI_FULL)}まで）で、全額が所得控除になります。</strong>上限まで 12 か月支払うと、所得税と住民税が合わせて、所得 300 万円で年 ${yen(kyosaiFullAt(3_000_000))}、500 万円で年 ${yen(kyosaiFullAt(5_000_000))}、800 万円で年 ${yen(kyosaiFullAt(8_000_000))} 減ります（<a href="#quick">下の早見表</a>の前提）。`,
       lead: `小規模企業共済の掛金は月額 1,000 円〜${yen(kyosaiLimitMonthly)}で、全額が所得控除になります。中小機構の節税額の表は「課税される所得金額」で引きますが、ここでは売上と経費から課税所得を計算して、減る税額を出します。`,
       extraFields: [
         field("kyosai-paid", "小規模企業共済の掛金（支払済み・支払予定）", "年末までの支払見込み"),
@@ -619,8 +674,28 @@ function buildPages(): PageDef[] {
           "所得・掛金別の小規模企業共済の節税額（年額。所得税 + 住民税。令和8年分）",
           ["所得（売上 − 経費）", "所得税率", ...KYOSAI_MONTHLY.map((m) => `月 ${yen(m)}`)],
           kyosai.map((r) => [man(r.income), `${r.ratePercent}%`, ...r.savings.map(yen)]),
-        ) + `\n  <p class="note">${esc(EXAMPLE_NOTE)} 掛金は 12 か月分を支払った場合の額です。</p>`,
+        ) +
+        `\n  <p class="note">${esc(EXAMPLE_NOTE)} 掛金は 12 か月分を支払った場合の額です。</p>\n  ` +
+        `<h3 id="quick">早見表: 上限まで支払ったときの節税額</h3>\n  ` +
+        table(
+          `所得別: 小規模企業共済を上限（月 ${yen(kyosaiLimitMonthly)}・年 ${man(KYOSAI_FULL)}）まで支払ったときの節税額（年額。令和8年分）`,
+          ["所得（売上 − 経費）", "掛金の上限（年額）", "所得税が減る額", "住民税が減る額", "合計", "掛金に対する割合"],
+          kyosaiFull.map((r) => [man(r.income), yen(KYOSAI_FULL), yen(r.incomeTax), yen(r.residentTax), yen(r.total), r.percent]),
+        ) +
+        `\n  <p class="note">前提は上の表と同じです。掛金の上限は月額 ${yen(kyosaiLimitMonthly)}です（${link("kyosaiFee")}）。「掛金に対する割合」は、減る税額の合計 ÷ 掛金 ${yen(KYOSAI_FULL)} です。所得税は令和8年分、住民税は令和9年度の分が減ります。掛金は将来、共済金として受け取るときに課税されます（この表には含めていません）。</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。所得 500 万円の行は、次のコマンドの「小規模企業共済」の「その場合に減る税額」です。</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(kyosaiCmd.flags))}</code> → ${yen(kyosaiCmd.saving)}</li>
+  </ul>`,
       faqs: [
+        {
+          q: "小規模企業共済の掛金の上限はいくらですか？",
+          a: `月額 ${yen(kyosaiLimitMonthly)}（年 ${man(KYOSAI_FULL)}）です。掛金は月額 1,000 円から ${yen(kyosaiLimitMonthly)}の範囲で、500 円単位で決めます。加入したあとも、最高 ${yen(kyosaiLimitMonthly)}まで増額、最低 1,000 円まで減額できます（${link("kyosaiFee")}）。支払った掛金は、全額がその年の小規模企業共済等掛金控除になります（${link("mutual")}）。`,
+        },
+        {
+          q: "フリーランス・個人事業主なら、誰でも小規模企業共済に加入できますか？",
+          a: `加入できるのは、常時使用する従業員が 20 人以下（商業と、宿泊業・娯楽業を除くサービス業は 5 人以下）の個人事業主とその共同経営者、会社の役員です（企業組合や士業法人などの役員は、別の基準です）。従業員の数は加入するときの要件で、加入後に増えても契約は続けられます。会社などに雇われている人（給与所得者）は、副業で事業をしていても加入できません（${link("kyosaiEntry")}）。この計算機は加入資格の判定はしません。`,
+        },
         {
           q: "小規模企業共済は、いくら節税になりますか？",
           a: `所得と掛金で決まります。上の表の前提で所得 500 万円の場合、上限の月 ${yen(kyosaiLimitMonthly)}（年 ${man(KYOSAI_FULL)}）を支払うと、所得税と住民税を合わせて年 ${yen(kyosaiFull500)} 減ります。掛金は将来、共済金として受け取るもので、受取時には別に課税があります（この計算機では扱いません）。`,
@@ -648,10 +723,11 @@ function buildPages(): PageDef[] {
       slug: "aoiro-shinkoku-65-55-10",
       kind: "blue",
       keyword: "青色申告特別控除 65万 55万 10万 違い",
-      title: "青色申告特別控除 65万・55万・10万の違いはいくら？ 税額の差を計算（令和8年分）｜ setsuzei",
+      title: "青色申告特別控除 65万・55万・10万の違いは税額でいくら？ 所得別の早見表（令和8年分）｜ setsuzei",
       h1: "青色申告特別控除 65万・55万・10万の違いを税額で計算する",
       description:
-        "青色申告特別控除の 65万・55万・10万・白色申告の違いを、所得税と住民税の額で計算します。売上と経費を入れると、令和8年分の税率と基礎控除で区分ごとの税額を出します。国民健康保険料への影響の目安も出せます。入力は送信しません。",
+        `青色申告特別控除の 65万・55万・10万・白色申告の違いを、所得税と住民税の額で計算します。所得 500 万円なら、白色申告と 65 万円の差は年 ${yen(blue500.s65)}、55 万円と 65 万円の差は年 ${yen(blue500.diff65vs55)}（令和8年分）。所得別の早見表と、令和9年分からの見直しの説明つき。入力は送信しません。`,
+      answer: `<strong>令和8年分の青色申告特別控除は、65 万円・55 万円・10 万円の 3 区分です。所得（売上 − 経費）500 万円のフリーランスの場合、白色申告と比べて、所得税と住民税が合わせて 10 万円の控除で年 ${yen(blue500.s10)}、55 万円で年 ${yen(blue500.s55)}、65 万円で年 ${yen(blue500.s65)} 減ります。</strong>55 万円と 65 万円の差は年 ${yen(blue500.diff65vs55)} です（<a href="#quick">下の早見表</a>の前提）。`,
       lead: "65 万円と 55 万円の差は「10 万円 × 税率」ですが、税率は所得で変わり、控除で税率の段階が変わることもあります。売上と経費を入れると、白色申告・10 万円・55 万円・65 万円それぞれの税額と、その差を出します。",
       extraFields: [
         field("nhi-rate", "国民健康保険料の所得割率（%）", "任意。自治体の料率の合計を入れると、国保料の差の目安も出します", "例: 11.5"),
@@ -667,12 +743,17 @@ function buildPages(): PageDef[] {
     <li>この計算機は税額の差だけを出します。その区分の要件を満たせるかどうかは判定しません。</li>
   </ul>`,
       examples:
+        `<h3 id="quick">早見表: 所得別の税額の差</h3>\n  ` +
         table(
           "所得別の青色申告特別控除による税額の差（年額。所得税 + 住民税。令和8年分）",
           ["所得（売上 − 経費）", "白色 → 10 万円", "白色 → 55 万円", "白色 → 65 万円", "55 万円 → 65 万円"],
           blue.map((r) => [man(r.income), yen(r.s10), yen(r.s55), yen(r.s65), yen(r.diff65vs55)]),
         ) +
-        `\n  <p class="note">表の前提: 給与収入のないフリーランス、扶養親族なし、社会保険料は所得（売上 − 経費）の ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% と仮定。令和8年分の所得税と、令和9年度の住民税で計算しています。「白色 → 65 万円」は、白色申告の場合と比べて減る税額です。</p>`,
+        `\n  <p class="note">表の前提: 給与収入のないフリーランス、扶養親族なし、社会保険料は所得（売上 − 経費）の ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% と仮定。令和8年分の所得税と、令和9年度の住民税で計算しています。「白色 → 65 万円」は、白色申告の場合と比べて減る税額です。</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。所得 500 万円の行の「白色 → 65 万円」は、次のコマンドの「青色申告特別控除」の表で、「青色 65万円」の「現在との差」に出ます。</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(blueCmd.flags))}</code> → ${yen(blueCmd.s65)} 減</li>
+  </ul>`,
       faqs: [
         {
           q: "65 万円と 55 万円の違いは、税額でいくらですか？",
@@ -723,20 +804,30 @@ export function medicalExampleRows(): { income: number; totalIncome: number; flo
   });
 }
 
+/** 医療費の表の「所得 500 万円」の行（医療費 20 万円で減る税額）を出すコマンドと、その結果 */
+export function medicalCommand(): { flags: CommandFlag[]; saving: number } {
+  return {
+    flags: [...exampleFlags(), ["medical", MEDICAL_EXAMPLE]],
+    saving: example(COMMAND_INCOME, { medicalExpenses: MEDICAL_EXAMPLE }).deductionDetails.medical.saving.total,
+  };
+}
+
 function medicalPage(): PageDef {
   const rows = medicalExampleRows();
   const low = rows[0];
   const r500 = rows.find((r) => r.income === 5_000_000);
   if (!low || !r500) throw new Error("医療費の計算例の行がありません");
   const selfDeduction = MEDICAL_SELF_EXAMPLE - data.medical.selfMedication.floor;
+  const medicalCmd = medicalCommand();
   return {
     slug: "iryohi-kojo-self-medication",
     kind: "medical",
     keyword: "医療費控除 セルフメディケーション どっちが得 計算",
-    title: "医療費控除とセルフメディケーション税制、どっちが得？ 税額で比べる計算機（令和8年分）｜ setsuzei",
+    title: "医療費控除とセルフメディケーション税制、どっちが得？ 所得別の分かれ目を計算（令和8年分）｜ setsuzei",
     h1: "医療費控除とセルフメディケーション税制、どっちが得かを税額で計算する",
     description:
-      "医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。10 万円（所得 200 万円未満は 5%）を超えた医療費と、12,000 円を超えた対象の市販薬の控除を税額で比べ、住民税の分と確定申告書の欄も出します。入力は送信しません。",
+      `医療費控除とセルフメディケーション税制、どっちが得かを、あなたの所得で計算します。医療費は 10 万円（所得 200 万円未満は 5%）、対象の市販薬は 12,000 円を超えた分が控除です。対象の薬が ${man(MEDICAL_SELF_EXAMPLE)}なら、医療費 ${yen(r500.breakEven)}が分かれ目（所得 500 万円の例）。入力は送信しません。`,
+    answer: `<strong>医療費控除は「医療費 − 補てんされる額 − 10 万円（総所得金額等が 200 万円未満なら、その 5%）」（最高 200 万円）、セルフメディケーション税制は「対象の市販薬の購入費 − 12,000 円」（最高 88,000 円）で、どちらか一方を選びます。控除額が大きいほうが得です。</strong>所得 500 万円のフリーランスで対象の薬が ${man(MEDICAL_SELF_EXAMPLE)}なら、医療費（補てん後）が ${yen(r500.breakEven)}を超えると通常の医療費控除のほうが有利です（<a href="#quick">下の早見表</a>の前提）。`,
     lead: "2 つは選択で、併用できません。どちらが得かは「控除額 × 税率」で決まり、所得が少ない人は医療費の足切りが 10 万円より低くなります。医療費と対象の薬の購入費を入れると、両方の控除額と税額を出し、少ないほうを示します。",
     extraLegend: "医療費と対象の薬",
     extraFields: [
@@ -755,12 +846,17 @@ function medicalPage(): PageDef {
     <li>確定申告書では、第一表の㉘「医療費」に控除額を書きます。セルフメディケーション税制を選ぶときは「区分」の欄に 1 を書き、「セルフメディケーション税制の明細書」を添えます（${link("tebikiMedical")}、${link("form2026")}）。</li>
   </ul>`,
     examples:
+      `<h3 id="quick">早見表: 所得別の足切り額と分かれ目</h3>\n  ` +
       table(
         `所得別の足切り額と、セルフメディケーション税制（対象の薬 ${man(MEDICAL_SELF_EXAMPLE)} → 控除 ${yen(selfDeduction)}）との分かれ目（令和8年分）`,
         ["所得（売上 − 経費）", "総所得金額等（青色 65 万円控除後）", "医療費の足切り額", "通常の控除が有利になる医療費", `医療費 ${man(MEDICAL_EXAMPLE)}で減る税額`],
         rows.map((r) => [man(r.income), yen(r.totalIncome), yen(r.floor), `${yen(r.breakEven)}超`, yen(r.saving)]),
       ) +
-      `\n  <p class="note">${esc(EXAMPLE_NOTE)} 「通常の控除が有利になる医療費」は、控除額がセルフメディケーション税制の ${yen(selfDeduction)}を上回る医療費（補てん後）です。控除額が同じなら税額も同じです。</p>`,
+      `\n  <p class="note">${esc(EXAMPLE_NOTE)} 「通常の控除が有利になる医療費」は、控除額がセルフメディケーション税制の ${yen(selfDeduction)}を上回る医療費（補てん後）です。控除額が同じなら税額も同じです。</p>
+  <p>この表の数字は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ値を出せます。所得 500 万円の行の「医療費 ${man(MEDICAL_EXAMPLE)}で減る税額」は、次のコマンドの「医療費控除で減る税額」です。</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(medicalCmd.flags))}</code> → ${yen(medicalCmd.saving)}</li>
+  </ul>`,
     faqs: [
       {
         q: "医療費控除とセルフメディケーション税制は、両方使えますか？",
@@ -794,18 +890,81 @@ function medicalPage(): PageDef {
 /** 計算例の入力（所得 500 万円のフリーランス） */
 export const FILING_EXAMPLE: TaxInput = exampleInput(5_000_000, { furusatoPaid: 50_000, medicalExpenses: 150_000, lifeInsuranceNew: 80_000, idecoPaid: 276_000 });
 
+/** 記入例の入力を CLI で指定するときのフラグ（FILING_EXAMPLE と同じ入力） */
+export const FILING_COMMAND_FLAGS: readonly CommandFlag[] = [
+  ...exampleFlags(),
+  ["ideco-paid", 276_000],
+  ["furusato-paid", 50_000],
+  ["medical", 150_000],
+  ["life-new", 80_000],
+];
+
+/** 申告納税額（㊿）の記入例の額 */
+export function filingPayable(): number {
+  const entry = calculate(FILING_EXAMPLE).filing.entries.find((e) => e.sheet === "first" && e.label.startsWith("申告納税額"));
+  if (!entry || entry.amount === null) throw new Error("申告納税額の欄がありません");
+  return entry.amount;
+}
+
+/**
+ * 早見表と冒頭の結論で引く、第一表の欄の番号。手で書かず、計算コアの対応表（filing.entries）から取る。
+ * 給与・事業・家族・各控除をすべて入れた入力で計算し、欄の名前で引く（欄がなければ止める）。
+ */
+export function filingFields(): Record<
+  "revenue" | "income" | "salary" | "salaryIncome" | "social" | "mutual" | "life" | "spouse" | "dependents" | "basic" | "medical" | "donation" | "taxable" | "payable",
+  string
+> {
+  const entries = calculate({
+    salaryRevenue: 3_000_000,
+    businessRevenue: 5_000_000,
+    blueReturn: "65",
+    socialInsurance: 750_000,
+    idecoPaid: 276_000,
+    kyosaiPaid: 120_000,
+    furusatoPaid: 50_000,
+    medicalExpenses: 300_000,
+    lifeInsuranceNew: 80_000,
+    spouse: { income: 0 },
+    dependents: { general: 1 },
+  }).filing.entries;
+  const of = (label: string): string => {
+    const entry = entries.find((e) => e.sheet === "first" && e.label.startsWith(label));
+    if (!entry?.field) throw new Error(`確定申告書の欄がありません: ${label}`);
+    return entry.field;
+  };
+  return {
+    revenue: of("収入金額等 事業 営業等"),
+    income: of("所得金額等 事業 営業等"),
+    salary: of("収入金額等 給与"),
+    salaryIncome: of("所得金額等 給与"),
+    social: of("社会保険料"),
+    mutual: of("小規模企業共済等掛金"),
+    life: of("生命保険料"),
+    spouse: of("配偶者（特別）"),
+    dependents: of("扶養"),
+    basic: of("基礎"),
+    medical: of("医療費"),
+    donation: of("寄附金"),
+    taxable: of("課税される所得金額"),
+    payable: of("申告納税額"),
+  };
+}
+
 function filingPage(): PageDef {
   const r = calculate(FILING_EXAMPLE);
+  const b = filingFields();
+  const payable = filingPayable();
   const rowsOf = (sheet: string): string[][] =>
     r.filing.entries.filter((e) => e.sheet === sheet).map((e) => [`${e.field ?? ""} ${e.label}`.trim(), e.amount === null ? (e.field === "㊾" ? "（計算していません）" : "（金額ではない）") : yen(e.amount), e.note]);
   return {
     slug: "kakutei-shinkokusho-kakikata",
     kind: "filing",
     keyword: "確定申告書 どこに書く 第一表 第二表",
-    title: "確定申告書のどこに書く？ 第一表・第二表の欄に金額を当てはめる計算機（令和8年分）｜ setsuzei",
+    title: "確定申告書のどこに書く？ 第一表・第二表の欄番号の早見表と記入例（令和8年分）｜ setsuzei",
     h1: "確定申告書のどこに書くかを、自分の金額で出す（第一表・第二表・令和8年分）",
     description:
-      "確定申告書のどこに書くかを、第一表・第二表の欄の番号（㋐・①・⑬・㉘・㉛ など）と金額で出します。売上・経費・社会保険料・ふるさと納税・医療費・生命保険料から、令和8年分の申告書（案）に当てはめます。入力は送信しません。",
+      `確定申告書のどこに書くかを、第一表・第二表の欄の番号で示します。令和8年分（案）では、ふるさと納税は${b.donation}、iDeCo・小規模企業共済は${b.mutual}、医療費控除は${b.medical}、社会保険料は${b.social}。売上や控除の額を入れると、欄ごとに書く金額を出します。所得 500 万円のフリーランスの記入例つき。入力は送信しません。`,
+    answer: `<strong>令和8年分の確定申告書（案）の第一表では、フリーランスの売上は${b.revenue}、事業所得は${b.income}、社会保険料控除は${b.social}、iDeCo・小規模企業共済の掛金は${b.mutual}、生命保険料控除は${b.life}、医療費控除は${b.medical}、ふるさと納税（寄附金控除）は${b.donation}に書きます。</strong>課税される所得金額は${b.taxable}、申告納税額は${b.payable}です。保険料や寄附先などの内訳は第二表に書きます（<a href="#quick">下の早見表</a>）。`,
     lead: "書き方の解説は多くありますが、欄の番号と自分の金額を突き合わせるのは手間です。金額を入れると、国税庁が公開している令和8年分の確定申告書（案）の欄の番号ごとに、書く金額と説明を並べます。紙の申告書を書くときや、e-Tax で作った申告書を確かめるときに使えます。",
     extraLegend: "控除（入れたものだけ欄に出ます）",
     extraFields: [
@@ -829,12 +988,45 @@ function filingPage(): PageDef {
   </ul>`,
     examplesTitle: "記入例（所得 500 万円のフリーランス）",
     examples:
+      `<h3 id="quick">早見表: 何をどの欄に書くか</h3>\n  ` +
+      table(
+        "書くもの別: 確定申告書（令和8年分・案）のどの欄に書くか",
+        ["書くもの", "第一表の欄", "書き方・第二表に書くこと"],
+        [
+          ["事業の売上", `${b.revenue}（所得は${b.income}）`, "青色申告決算書（白色申告は収支内訳書）から書き写す"],
+          ["給与の収入", `${b.salary}（所得は${b.salaryIncome}）`, "会社員の副業など。源泉徴収票の「支払金額」を書く"],
+          ["青色申告特別控除", "「その他」の欄", `「青色申告特別控除額」の欄に書く（${b.income}は控除後の額）。青色申告決算書の損益計算書にも書く`],
+          ["社会保険料（国保・年金など）", b.social, `${b.social}「社会保険料控除」に、種類ごとの支払額`],
+          ["iDeCo・小規模企業共済", b.mutual, `${b.mutual}「小規模企業共済等掛金控除」に、種類と掛金`],
+          ["生命保険料", b.life, `${b.life}「生命保険料控除」に、区分ごとの保険料`],
+          ["配偶者（特別）控除", b.spouse, "「配偶者や親族に関する事項」に、氏名・個人番号・生年月日など"],
+          ["扶養控除", b.dependents, "「配偶者や親族に関する事項」に、氏名・個人番号・生年月日など"],
+          ["基礎控除", b.basic, "（書くことはありません）"],
+          ["医療費控除", b.medical, "セルフメディケーション税制を選ぶときは、第一表の「区分」に 1。どちらも明細書を添える"],
+          ["ふるさと納税", b.donation, `第一表は寄附の合計 − 2,000 円。${b.donation}「寄附金控除に関する事項」に寄附先と金額、「住民税・事業税に関する事項」の「都道府県、市区町村への寄附（特例控除対象）」に寄附の合計`],
+          ["課税される所得金額", b.taxable, "（書くことはありません）"],
+          ["申告納税額", b.payable, "（書くことはありません）"],
+        ],
+      ) +
+      `\n  <p class="note">欄の番号と名前は、国税庁の「令和８年分の所得税等の確定申告書（案）」のものです（${link("form2026")}）。入力した項目だけを、金額つきで上の計算機と下の記入例に出します。</p>\n  ` +
       `<p>前提: 売上 500 万円・経費 0 円・青色申告特別控除 65 万円・社会保険料 75 万円・iDeCo ${yen(276_000)}・ふるさと納税 5 万円・医療費 15 万円・生命保険料（新契約）8 万円。扶養親族なし。</p>\n  ` +
       table("第一表（令和8年分・案）", ["欄", "書く金額", "何の金額か"], rowsOf("first")) +
       "\n  " +
       table("第二表（令和8年分・案）", ["欄", "書く金額", "何の金額か"], [...rowsOf("second"), ...rowsOf("resident")]) +
-      `\n  <p class="note">㊿は、源泉徴収税額（㊾）がない場合の額です。青色申告特別控除額（${yen(r.baseline.blueDeductionApplied)}）は青色申告決算書の損益計算書に書き、①はそれを引いた後の額です。</p>`,
+      `\n  <p class="note">㊿は、源泉徴収税額（㊾）がない場合の額です。青色申告特別控除額（${yen(r.baseline.blueDeductionApplied)}）は青色申告決算書の損益計算書に書き、①はそれを引いた後の額です。</p>
+  <p>この記入例は、setsuzei 自身の計算です。コマンドライン（Node.js 20 以上）で同じ表を出せます。次のコマンドの「確定申告書のどの欄に書くか」に、上の表と同じ欄と金額が並びます。${b.payable}の申告納税額は次のとおりです。</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(FILING_COMMAND_FLAGS))} --filing</code> → ${yen(payable)}</li>
+  </ul>`,
     faqs: [
+      {
+        q: "iDeCo や小規模企業共済の掛金は、確定申告書のどこに書きますか？",
+        a: `第一表の${b.mutual}「小規模企業共済等掛金」に、その年に支払った掛金の合計を書きます。第二表の${b.mutual}「小規模企業共済等掛金控除」には、種類（個人型確定拠出年金、小規模企業共済）と、それぞれの掛金を書きます。金額は、年末に届く「小規模企業共済等掛金払込証明書」で確かめます。掛金は全額が控除になります（${link("mutual")}、${link("form2026")}）。`,
+      },
+      {
+        q: "医療費控除は、確定申告書のどこに書きますか？",
+        a: `第一表の${b.medical}「医療費」に、控除額（医療費 − 補てんされる額 − 10 万円。総所得金額等が 200 万円未満なら 10 万円の代わりにその 5%）を書きます。支払った医療費そのものではありません（${link("medical")}）。セルフメディケーション税制を選ぶときは、同じ欄に控除額を書き、「区分」に 1 を書きます（${link("tebikiMedical")}）。どちらが有利かは<a href="../iryohi-kojo-self-medication/">医療費控除とセルフメディケーション税制のページ</a>で比べられます。`,
+      },
       {
         q: "第一表と第二表は、両方出すのですか？",
         a: `出します。第一表に収入・所得・控除・税額を、第二表にその内訳（保険料の種類、寄附先、家族、住民税に関する事項など）を書きます。令和8年分からは控用（複写）がなくなります（${link("form2026")}）。`,
@@ -912,10 +1104,10 @@ function furusatoYearPage(): PageDef {
     slug: "furusato-nozei-jogen-reiwa8",
     kind: "furusato-year",
     keyword: "ふるさと納税 上限 下がる 令和8年 基礎控除",
-    title: "ふるさと納税の上限は令和8年分で下がる？ 令和7年分と比べる計算機（基礎控除の引上げ） ｜ setsuzei",
+    title: "ふるさと納税の上限は令和8年分（2026年）で下がる？ 年収別の早見表と基礎控除の引上げの影響 ｜ setsuzei",
     h1: "ふるさと納税の上限は令和8年分で下がる？ 基礎控除の引上げの影響を令和7年分と比べる",
     description:
-      "ふるさと納税の上限の目安を、令和8年分（2026年の寄附）の年収・家族構成別の早見表と、令和7年分との比較で示します。基礎控除の引上げで上限が下がるのは一部の所得帯だけで、多くの人は変わりません。条文にもとづく理由も載せています。入力は送信しません。",
+      `ふるさと納税の上限の目安（令和8年分・2026年の寄附）は、給与収入 500 万円・独身で ${yen(quickAt(5_000_000))}、700 万円で ${yen(quickAt(7_000_000))}（社会保険料 ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% の前提）。年収・家族構成別の早見表つき。基礎控除の引上げで令和7年分より下がるのは一部の所得帯だけで、多くの人は変わりません。入力は送信しません。`,
     answer: `<strong>令和8年分（2026年1〜12月の寄附）のふるさと納税の上限の目安は、給与収入 300 万円・独身で ${yen(quickAt(3_000_000))}、500 万円で ${yen(quickAt(5_000_000))}、700 万円で ${yen(quickAt(7_000_000))}、1,000 万円で ${yen(quickAt(10_000_000))} です。</strong>社会保険料を給与収入の ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% とした場合の額で、配偶者や扶養親族がいると下がります（<a href="#quick">家族構成別の早見表</a>）。`,
     lead: `令和8年分（2026年中の寄附）は、所得税の基礎控除の引上げにより、一部の所得帯で上限の目安が令和7年分より下がります。多くの人は変わらず、同じ収入で上がる人はいません。たとえば給与収入 500 万円・独身は ${yen(p.limit)} → ${yen(c.limit)}、600 万円・独身は ${yen(c600.current.limit)} のままです（社会保険料 ${EXAMPLE_SOCIAL_INSURANCE_PERCENT}% の前提）。収入を入れると、両方の年分の上限と、変わる理由を出します。`,
     extraFields: "",
@@ -1068,8 +1260,13 @@ function furusatoYearPage(): PageDef {
 
 /** あとから見直したページの日付（ここにないページは LAST_REVIEWED）。日本語版と英語版で同じ */
 const REVIEWED: Partial<Record<PageKind, string>> = {
-  ideco: "2026-12-04",
-  "furusato-year": "2026-12-04",
+  furusato: "2026-12-11",
+  ideco: "2026-12-11",
+  kyosai: "2026-12-11",
+  blue: "2026-12-11",
+  "furusato-year": "2026-12-11",
+  medical: "2026-12-11",
+  filing: "2026-12-11",
 };
 
 export const reviewedOn = (kind: PageKind): string => REVIEWED[kind] ?? LAST_REVIEWED;
@@ -1233,6 +1430,11 @@ ${jsonLd(breadcrumbLd)}
     ${p.sources.map((key) => `<li>${link(key)}</li>`).join("\n    ")}
   </ul>
   <p class="note">数値はすべて一次情報で確かめ、<a href="${REPO_URL}/blob/main/src/data/2026.ts" rel="noopener">出典の URL を付けたデータファイル</a>にまとめています。計算の前提と、計算していないものは <a href="${REPO_URL}#何を計算し何を計算しないか" rel="noopener">README</a> にあります。内容の最終確認日: ${reviewedOn(p.kind)}。</p>
+</section>
+
+<section>
+  <h2>同じ計算を CLI・MCP サーバーで使う</h2>
+  <p>このページの計算エンジンはオープンソース（MIT License）で、ソースコードとテストを <a href="${REPO_URL}" rel="noopener">GitHub（ozko00/setsuzei）</a>で公開しています。ブラウザのほかに、コマンドライン（<code>npx setsuzei</code>、Node.js 20 以上）と、Claude などの AI エージェントから呼び出す MCP サーバー（<code>setsuzei mcp</code>）でも同じ計算ができます。計算は手元のコンピューターの中で行います。入れ方は <a href="${REPO_URL}#エージェントに入れる" rel="noopener">README の「エージェントに入れる」</a>にあります。</p>
 </section>
 
 <nav class="related" aria-label="ほかの計算">
