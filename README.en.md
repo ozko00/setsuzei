@@ -51,6 +51,17 @@ Inside Claude Code, run these two lines:
 
 This installs the MCP server (the five tools below) and the Agent Skill together. From a shell: `claude plugin marketplace add ozko00/setsuzei` and `claude plugin install setsuzei@setsuzei`. On first use the MCP server fetches the pinned `setsuzei` package from npm (no other packages) and runs locally.
 
+### Other agents (GitHub Copilot CLI, Codex and others)
+
+The repository root is also a plugin in the Agent Plugins 1.0.0 format ([`plugin.json`](plugin.json) and [`mcp.json`](mcp.json), with the skill under `skills/`). Agents that read this format get the same MCP server and skill from the repository. With GitHub Copilot CLI, run these two lines in a shell (checked with Copilot CLI 1.0.124; **not yet checked with Codex**):
+
+```sh
+copilot plugin marketplace add ozko00/setsuzei
+copilot plugin install setsuzei@setsuzei
+```
+
+[`mcp.json`](mcp.json) is the MCP configuration below plus `"type": "stdio"`; it starts the same `npx -y setsuzei@0.6.1 mcp`.
+
 ### MCP server
 
 `setsuzei mcp` starts an MCP server over stdio. Add it to your client's MCP configuration:

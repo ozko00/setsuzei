@@ -92,6 +92,15 @@ npm run test:browser  # 公開ページを Chrome で操作するテスト（下
 - 変えたら `claude plugin validate .` を実行します。入れてみるには、`claude plugin marketplace add .` と `claude plugin install setsuzei@setsuzei`（自分の設定を汚したくなければ、環境変数 `CLAUDE_CONFIG_DIR` に一時フォルダを指定する）。
 - `plugin.json` の `version` はいまの版に、MCP サーバーの `setsuzei@…` は npm に公開済みの版（`config.npmPinned`）にそろえます（テストが確かめます）。
 
+### ほかのエージェント向け（直下の `plugin.json` と `mcp.json`）
+
+リポジトリの直下は、Agent Plugins 1.0.0 の形式のプラグインでもあります（[`plugin.json`](plugin.json)・[`mcp.json`](mcp.json)・`skills/`・[`assets/icon.svg`](assets/icon.svg)）。GitHub Copilot CLI と Codex がこの形式を読み、[github/awesome-copilot](https://github.com/github/awesome-copilot) と [hashgraph-online/awesome-codex-plugins](https://github.com/hashgraph-online/awesome-codex-plugins) の掲載の検査もこの 2 つのファイルを見ます。
+
+- 直下の `plugin.json` に書ける項目は、`$schema`・`name`・`version`・`description`・`author`・`homepage`・`repository`・`license`・`keywords`・`extensions` だけです。MCP サーバーは `plugin.json` ではなく `mcp.json` に書き、サーバーごとに `"type": "stdio"` を付けます（`.mcp.json` という名前では読まれません）。
+- Codex 向けの表示（表示名・短い説明・アイコン）は、`plugin.json` の `extensions.com.openai.interface` に書きます。アイコンは 50KB までです。
+- 名前・説明・版・起動のしかたは、`.claude-plugin/plugin.json` と同じにします（テストが確かめます）。
+- 仕様は <https://developers.openai.com/plugins/build/plugins> と、両一覧の `CONTRIBUTING.md` で確かめてください。入れてみるには `copilot plugin marketplace add .` と `copilot plugin install setsuzei@setsuzei`、確かめるには `copilot mcp list`（設定を汚したくなければ、環境変数 `HOME` に一時フォルダを指定する）。
+
 ## MCP サーバーを変えたとき
 
 `setsuzei mcp`（[`src/mcp/`](src/mcp)）は、依存パッケージを使わずに MCP の JSON-RPC を処理しています。ツールは計算コアを呼ぶだけで、ここで税の計算はしません。
@@ -106,7 +115,7 @@ npm run test:browser  # 公開ページを Chrome で操作するテスト（下
 
 npm の固定版（`npx setsuzei@…` で案内する版）が、いつも npm に実在する版を指すように、次の順で進めます。
 
-1. **リリースの PR**: `package.json`・`package-lock.json`・`src/version.ts`・`server.json`・`.claude-plugin/plugin.json` と、README・SKILL.md のタグ（`v0.4.0` のような表記）を新しい版にそろえます（そろっていないとテストが落ちます）。
+1. **リリースの PR**: `package.json`・`package-lock.json`・`src/version.ts`・`server.json`・`.claude-plugin/plugin.json`・直下の `plugin.json` と、README・SKILL.md のタグ（`v0.4.0` のような表記）を新しい版にそろえます（そろっていないとテストが落ちます）。
    `npx setsuzei@…` で案内する版（`package.json` の `config.npmPinned` と、README・SKILL.md・この文書の表記）は、**その時点で npm に公開済みの最新の版**にします。これから出す版は、まだ npm にないので書きません。つまり固定版は、いつも 1 つ前の公開済みの版です。
 2. **マージ → タグ**: CI が通ったらマージし、その版のタグ（`v0.4.0` の形）を push して GitHub Release を作ります。タグは付け直せないので、`package.json` の版と同じであることを push の前に確かめます。
 3. **npm への公開**: タグの push で [`.github/workflows/publish.yml`](.github/workflows/publish.yml) が npm に公開し、公開された版を `npm view` で確かめます。トークンは使わず、npm の Trusted Publishing（GitHub Actions の OIDC）で認証します（npmjs.com 側の登録: リポジトリ `ozko00/setsuzei`、workflow のファイル名 `publish.yml`、environment は空欄。リポジトリの変数 `NPM_TRUSTED_PUBLISHING` が `true` の間、公開の失敗はそのまま失敗になります）。

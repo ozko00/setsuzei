@@ -396,3 +396,48 @@ describe("Claude Code のプラグインとマーケットプレイス（.claude
     assert.match(read("skills/setsuzei/SKILL.md"), /MCP のツール（`estimate_tax_savings`・`furusato_nozei_limit` など）が使える環境では、CLI を用意せず、そのツールを使う/);
   });
 });
+
+describe("ほかのエージェント向けのプラグイン（直下の plugin.json と mcp.json。Agent Plugins 1.0.0）", () => {
+  const read = (file: string): string => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+  const pkg = JSON.parse(read("package.json")) as Json;
+  const plugin = JSON.parse(read("plugin.json")) as Json;
+  const mcp = JSON.parse(read("mcp.json")) as Json;
+  const claude = JSON.parse(read(".claude-plugin/plugin.json")) as Json;
+
+  it("plugin.json: 仕様にある項目だけを持ち、版はいまの版。中身は .claude-plugin/plugin.json と食い違わない", () => {
+    assert.equal(plugin["$schema"], "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
+    // github/awesome-copilot の検査は、これ以外の項目が直下にあると落とす（mcpServers や skills は書かない）
+    const allowed = ["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"];
+    for (const key of Object.keys(plugin)) assert.ok(allowed.includes(key), `plugin.json: ${key} は Agent Plugins 1.0.0 にない`);
+    assert.equal(plugin["version"], VERSION);
+    for (const key of ["name", "description", "author", "homepage", "repository", "license", "keywords"]) assert.deepEqual(plugin[key], claude[key], key);
+    for (const word of plugin["keywords"] as string[]) assert.match(word, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
+  it("plugin.json: Codex 向けの表示（extensions.com.openai.interface）に、名前・短い説明・アイコンがある", () => {
+    const ui = plugin["extensions"]["com.openai"].interface as Json;
+    for (const key of ["displayName", "shortDescription", "composerIcon"]) assert.ok(typeof ui[key] === "string" && ui[key].trim() !== "", key);
+    assert.equal(ui["composerIcon"], "./assets/icon.svg");
+    const icon = read("assets/icon.svg");
+    assert.match(icon, /^<svg /);
+    assert.ok(Buffer.byteLength(icon) < 50 * 1024, "hashgraph-online/awesome-codex-plugins はアイコンを 50KB までに制限している");
+    assert.doesNotMatch(icon, /data:image\//);
+  });
+
+  it("mcp.json: 起動は .claude-plugin/plugin.json と同じ（npm に公開済みの版を固定）。stdio と明記する", () => {
+    assert.equal(mcp["$schema"], "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json");
+    assert.deepEqual(Object.keys(mcp), ["$schema", "mcpServers"]);
+    assert.deepEqual(mcp["mcpServers"], { setsuzei: { type: "stdio", command: "npx", args: ["-y", `setsuzei@${pkg["config"].npmPinned}`, "mcp"] } });
+    const { type, ...rest } = mcp["mcpServers"].setsuzei as Json;
+    assert.equal(type, "stdio");
+    assert.deepEqual(rest, claude["mcpServers"].setsuzei);
+  });
+
+  it("README（日本語・英語）: 直下の plugin.json と mcp.json に触れている", () => {
+    for (const file of ["README.md", "README.en.md"]) {
+      const text = read(file);
+      assert.match(text, /\[`plugin\.json`\]\(plugin\.json\)/, file);
+      assert.match(text, /\[`mcp\.json`\]\(mcp\.json\)/, file);
+    }
+  });
+});
