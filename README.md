@@ -44,6 +44,17 @@ Claude Code の中で、次の 2 行を実行します。
 
 MCP サーバー（下の 5 つのツール）と Agent Skill がまとめて入ります。端末からなら `claude plugin marketplace add ozko00/setsuzei` と `claude plugin install setsuzei@setsuzei` です。MCP サーバーは、はじめて使うときに npm から `setsuzei`（版を固定。ほかのパッケージは入りません）を取得して、手元で動きます。
 
+### ほかのエージェント（GitHub Copilot CLI・Codex など）
+
+リポジトリの直下に、Agent Plugins 1.0.0 の形式のプラグインも置いています（[`plugin.json`](plugin.json) と [`mcp.json`](mcp.json)、Skill は `skills/`）。この形式を読むエージェントは、リポジトリを指定するだけで、上と同じ MCP サーバーと Skill を入れられます。GitHub Copilot CLI なら、端末で次の 2 行です（Copilot CLI 1.0.124 で確かめました。**Codex では未確認**です）。
+
+```sh
+copilot plugin marketplace add ozko00/setsuzei
+copilot plugin install setsuzei@setsuzei
+```
+
+[`mcp.json`](mcp.json) の中身は、下の「MCP サーバー」の設定に `"type": "stdio"` を足したものです（起動するのは同じ `npx -y setsuzei@0.6.1 mcp`）。
+
 ### MCP サーバー
 
 `setsuzei mcp` は、標準入出力（stdio）で動く MCP サーバーです。クライアントの MCP の設定に、次を足します。
