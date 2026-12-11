@@ -17,9 +17,17 @@ import {
   MEDICAL_EXAMPLE,
   MEDICAL_SELF_EXAMPLE,
   medicalExampleRows,
+  blueCommand,
   blueRows,
   contributionRows,
   commandLine,
+  FILING_COMMAND_FLAGS,
+  filingFields,
+  filingPayable,
+  furusatoFreelanceCommand,
+  kyosaiCommand,
+  kyosaiFullRows,
+  medicalCommand,
   CROSS_CHECKS,
   EN_SLUG,
   esc,
@@ -221,15 +229,23 @@ function buildPagesEn(): PageEn[] {
   const idecoFull = idecoFullRows();
   const idecoFullAt = (income: number): number => idecoFull.find((r) => r.income === income)?.total ?? 0;
   const idecoCmd = idecoCommand();
+  const fAt = (income: number): number => f.find((r) => r.income === income)?.single ?? 0;
+  const furusatoCmd = furusatoFreelanceCommand();
+  const kyosaiFull = kyosaiFullRows();
+  const kyosaiFullAt = (income: number): number => kyosaiFull.find((r) => r.income === income)?.total ?? 0;
+  const kyosaiCmd = kyosaiCommand();
+  const blueCmd = blueCommand();
+  const cliNote = "The CLI prints its report in Japanese, so add <code>--json</code> and read the field named below.";
 
   return [
     {
       kind: "furusato",
-      title: "Furusato nozei limit calculator for freelancers in Japan (tax year 2026) | setsuzei",
+      title: "Furusato nozei limit for freelancers in Japan: 2026 calculator and table | setsuzei",
       h1: "Furusato nozei limit calculator for freelancers and sole proprietors",
       short: "Furusato nozei limit (freelancers)",
       description:
-        "Work out your furusato nozei (hometown tax) donation limit from your freelance revenue and expenses. Reflects the higher basic exemption for tax year 2026 and shows how iDeCo or Small Business Mutual Aid lowers the limit. Nothing you enter is sent anywhere.",
+        `Furusato nozei (hometown tax) limit for freelancers in Japan, tax year 2026: about ${yenEn(fAt(3_000_000))} at an income of ¥3 million and ${yenEn(fAt(5_000_000))} at ¥5 million (single, blue return). Enter revenue and expenses for your own limit. Nothing you enter is sent anywhere.`,
+      answer: `<strong>For tax year 2026 (donations made during 2026) the furusato nozei limit for a single freelancer or sole proprietor is about ${yenEn(fAt(3_000_000))} at an income (revenue minus expenses) of ¥3,000,000, ${yenEn(fAt(5_000_000))} at ¥5,000,000 and ${yenEn(fAt(8_000_000))} at ¥8,000,000.</strong> These assume the ¥650,000 special deduction for blue returns and social insurance premiums at ${PCT}% of income; dependents or iDeCo contributions lower the limit (<a href="#quick">table below</a>).`,
       lead: "Furusato nozei (ふるさと納税, “hometown tax”) lets you donate to a Japanese municipality, receive local products in return, and have the donation minus about ¥2,000 taken off your income tax and resident tax. The charts you see online are indexed by an employee's salary; a freelancer's limit depends on income (revenue minus expenses) and deductions. Enter yours to get the donation limit at which the out-of-pocket cost stays at about ¥2,000.",
       form: businessForm(
         "furusato",
@@ -252,11 +268,17 @@ function buildPagesEn(): PageEn[] {
   </ul>`,
       examplesTitle: "Examples",
       examples:
+        `<h3 id="quick">Quick table: the limit by a freelancer's income</h3>\n  ` +
         table(
           "Furusato nozei limit by income (tax year 2026)",
           [incomeHead, "Single", "Spouse with no income and one child in high school", `Single, paying ${yenEn(IDECO_FULL)} a year into iDeCo`],
           f.map((r) => [yenEn(r.income), yenEn(r.single), yenEn(r.family), yenEn(r.withIdeco)]),
-        ) + `\n  <p class="note">${esc(EXAMPLE_NOTE)}</p>`,
+        ) +
+        `\n  <p class="note">${esc(EXAMPLE_NOTE)}</p>
+  <p>The figures in this table are setsuzei's own calculation, and you can reproduce them on the command line (Node.js 20 or later). ${cliNote} The ¥5,000,000, single cell:</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(furusatoCmd.flags, "en"))} --json</code> → <code>measures.furusato.limit</code> is ${num(furusatoCmd.limit)}</li>
+  </ul>`,
       faqs: [
         {
           q: "Does furusato nozei leave me with more money?",
@@ -284,11 +306,11 @@ function buildPagesEn(): PageEn[] {
     },
     {
       kind: "ideco",
-      title: "iDeCo tax savings calculator for freelancers in Japan (tax year 2026) | setsuzei",
+      title: `iDeCo tax savings for freelancers in Japan: up to ${yenEn(idecoMonthly)} a month (2026) | setsuzei`,
       h1: "iDeCo tax savings calculator for freelancers and the self-employed",
       short: "iDeCo tax savings (self-employed)",
       description:
-        `Estimate how much iDeCo contributions cut your income tax and resident tax as a freelancer or sole proprietor in Japan. The limit is ${yenEn(idecoMonthly)} a month (${yenEn(IDECO_FULL)} a year); a table shows what paying the maximum saves at each income, at tax year 2026 rates. Nothing you enter is sent anywhere.`,
+        `iDeCo for freelancers in Japan: paying the maximum ${yenEn(idecoMonthly)} a month saves ${yenEn(idecoFullAt(5_000_000))} a year in tax at an income of ¥5 million (tax year 2026). Table by income, plus the catches: locked until 60, taxed at payout. Nothing you enter is sent anywhere.`,
       answer: `<strong>A freelancer or sole proprietor (a Category 1 insured person of the National Pension) can pay from ¥5,000 up to ${yenEn(idecoMonthly)} a month into iDeCo, ${yenEn(IDECO_FULL)} a year.</strong> Paying the maximum for 12 months cuts income tax and resident tax together by ${yenEn(idecoFullAt(3_000_000))} a year at an income of ¥3,000,000, ${yenEn(idecoFullAt(5_000_000))} at ¥5,000,000 and ${yenEn(idecoFullAt(8_000_000))} at ¥8,000,000 (assumptions as in <a href="#quick">the table below</a>).`,
       lead: "iDeCo is Japan's individual-type defined contribution pension: you pay in monthly, choose the investments, and can take the money out from age 60. Every yen you contribute is deducted from your income. Enter your revenue and expenses to see how much income tax and resident tax that saves at your income.",
       form: businessForm(
@@ -365,11 +387,12 @@ function buildPagesEn(): PageEn[] {
     },
     {
       kind: "kyosai",
-      title: "Small Business Mutual Aid (shokibo kigyo kyosai) tax savings calculator, tax year 2026 | setsuzei",
+      title: "Small Business Mutual Aid (shokibo kigyo kyosai) tax savings, 2026 calculator | setsuzei",
       h1: "Small Business Mutual Aid (shokibo kigyo kyosai) tax savings calculator",
       short: "Small Business Mutual Aid tax savings",
       description:
-        "Estimate how much Small Business Mutual Aid (shokibo kigyo kyosai) contributions of ¥1,000 to ¥70,000 a month cut your income tax and resident tax, from your revenue and expenses, using tax year 2026 rates. Nothing you enter is sent anywhere.",
+        `Small Business Mutual Aid (shokibo kigyo kyosai): paying the maximum ${yenEn(KYOSAI_FULL)} a year saves ${yenEn(kyosaiFullAt(5_000_000))} in tax at an income of ¥5 million (tax year 2026). Table by income and the rules on cancelling early. Nothing you enter is sent anywhere.`,
+      answer: `<strong>Small Business Mutual Aid contributions are ¥1,000 to ${yenEn(kyosaiMonthly)} a month in ¥500 steps (up to ${yenEn(KYOSAI_FULL)} a year), and all of it is deducted from your income.</strong> Paying the maximum for 12 months cuts income tax and resident tax together by ${yenEn(kyosaiFullAt(3_000_000))} a year at an income of ¥3,000,000, ${yenEn(kyosaiFullAt(5_000_000))} at ¥5,000,000 and ${yenEn(kyosaiFullAt(8_000_000))} at ¥8,000,000 (assumptions as in <a href="#quick">the table below</a>).`,
       lead: `Small Business Mutual Aid (小規模企業共済, shokibo kigyo kyosai) is a retirement fund for sole proprietors and directors of small companies, run by SMRJ (the Organization for Small & Medium Enterprises and Regional Innovation, a government agency). You pay ¥1,000 to ${yenEn(kyosaiMonthly)} a month, deduct all of it from your income, and receive it back when you close the business or retire. SMRJ's own savings table is indexed by taxable income; here you enter revenue and expenses and the calculator works out the rest.`,
       form: businessForm(
         "kyosai",
@@ -396,8 +419,28 @@ function buildPagesEn(): PageEn[] {
           "Small Business Mutual Aid tax savings by income and contribution (per year; income tax + resident tax; tax year 2026)",
           [incomeHead, "Income tax rate", ...KYOSAI_MONTHLY.map((m) => `${yenEn(m)} a month`)],
           kyosai.map((r) => [yenEn(r.income), `${r.ratePercent}%`, ...r.savings.map(yenEn)]),
-        ) + `\n  <p class="note">${esc(EXAMPLE_NOTE)} Contributions are for a full 12 months.</p>`,
+        ) +
+        `\n  <p class="note">${esc(EXAMPLE_NOTE)} Contributions are for a full 12 months.</p>\n  ` +
+        `<h3 id="quick">Quick table: what paying the maximum saves</h3>\n  ` +
+        table(
+          `By income: tax saved by paying the Small Business Mutual Aid maximum (${yenEn(kyosaiMonthly)} a month, ${yenEn(KYOSAI_FULL)} a year; per year; tax year 2026)`,
+          [incomeHead, "Contribution limit (per year)", "Income tax saved", "Resident tax saved", "Total", "Share of the contributions"],
+          kyosaiFull.map((r) => [yenEn(r.income), yenEn(KYOSAI_FULL), yenEn(r.incomeTax), yenEn(r.residentTax), yenEn(r.total), r.percent]),
+        ) +
+        `\n  <p class="note">Same assumptions as the table above. The limit is ${yenEn(kyosaiMonthly)} a month (${src("kyosaiFee")}). “Share of the contributions” is the total tax saved divided by the ${yenEn(KYOSAI_FULL)} paid in. The income tax saving is for tax year 2026 and the resident tax saving for fiscal 2027. The contributions are taxed when you receive them back as a benefit, which this table does not include.</p>
+  <p>The figures in this table are setsuzei's own calculation, and you can reproduce them on the command line (Node.js 20 or later). ${cliNote} The ¥5,000,000 row:</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(kyosaiCmd.flags, "en"))} --json</code> → <code>measures.kyosai.saving.total</code> is ${num(kyosaiCmd.saving)}</li>
+  </ul>`,
       faqs: [
+        {
+          q: "What is the contribution limit for Small Business Mutual Aid?",
+          a: `${yenEn(kyosaiMonthly)} a month, ${yenEn(KYOSAI_FULL)} a year. You choose a monthly amount from ¥1,000 to ${yenEn(kyosaiMonthly)} in ¥500 steps, and after joining you can raise it up to ${yenEn(kyosaiMonthly)} or lower it down to ¥1,000 (${src("kyosaiFee")}). Everything you pay is deducted from that year's income as small business mutual aid premiums (${src("mutual")}).`,
+        },
+        {
+          q: "Can any freelancer or sole proprietor join?",
+          a: `You can join as a sole proprietor, a partner in one, or a company director, if the business regularly employs 20 people or fewer (5 or fewer in commerce and in services other than accommodation and entertainment). Cooperatives and professional corporations have their own criteria. The headcount is checked when you join; the contract continues if the business grows later. People employed by a company cannot join, even if they run a business on the side (${src("kyosaiEntry")}). This calculator does not check whether you qualify.`,
+        },
         {
           q: "How much tax does Small Business Mutual Aid save?",
           a: `It depends on your income and contributions. With an income of ¥5,000,000 (same assumptions as the table), paying the maximum ${yenEn(kyosaiMonthly)} a month (${yenEn(KYOSAI_FULL)} a year) cuts income tax and resident tax by ${yenEn(kyosaiFull500)} a year in total. The contributions come back to you later as a benefit, which is taxed separately when you receive it (not covered here).`,
@@ -428,7 +471,8 @@ function buildPagesEn(): PageEn[] {
       h1: "Blue return special deduction: ¥650,000 vs ¥550,000 vs ¥100,000 in actual tax",
       short: "Blue return deduction: ¥650,000 / ¥550,000 / ¥100,000",
       description:
-        "See what the special deduction for blue returns (aoiro shinkoku) is worth in income tax and resident tax at ¥650,000, ¥550,000, ¥100,000 or a white return, from your revenue and expenses, for tax year 2026. Also estimates the effect on National Health Insurance. Nothing you enter is sent anywhere.",
+        `Japan's blue return (aoiro shinkoku) deduction in tax: at an income of ¥5 million, ¥650,000 saves ${yenEn(blue500.s65)} a year against a white return and ${yenEn(blue500.diff65vs55)} more than ¥550,000 (tax year 2026). Table by income, and the 2027 changes. Nothing you enter is sent anywhere.`,
+      answer: `<strong>For tax year 2026 the special deduction for blue returns is ¥650,000, ¥550,000 or ¥100,000. For a freelancer with an income (revenue minus expenses) of ¥5,000,000, it cuts income tax and resident tax together, compared with a white return, by ${yenEn(blue500.s10)} a year at ¥100,000, ${yenEn(blue500.s55)} at ¥550,000 and ${yenEn(blue500.s65)} at ¥650,000.</strong> The gap between ¥550,000 and ¥650,000 is ${yenEn(blue500.diff65vs55)} a year (assumptions as in <a href="#quick">the table below</a>).`,
       lead: "A “blue return” (青色申告, aoiro shinkoku) is the return type for business owners who keep proper books and have the tax office's approval. It comes with a special deduction of ¥100,000, ¥550,000 or ¥650,000 off business income; everyone else files a “white return” with none. The gap between ¥650,000 and ¥550,000 is ¥100,000 times your tax rate, but the rate depends on your income and the deduction itself can change your bracket. Enter your revenue and expenses to see the tax at each level.",
       form: businessForm(
         "blue",
@@ -447,12 +491,17 @@ function buildPagesEn(): PageEn[] {
   </ul>`,
       examplesTitle: "Examples",
       examples:
+        `<h3 id="quick">Quick table: the difference in tax by income</h3>\n  ` +
         table(
           "Tax saved by the special deduction for blue returns, by income (per year; income tax + resident tax; tax year 2026)",
           [incomeHead, "White → ¥100,000", "White → ¥550,000", "White → ¥650,000", "¥550,000 → ¥650,000"],
           blue.map((r) => [yenEn(r.income), yenEn(r.s10), yenEn(r.s55), yenEn(r.s65), yenEn(r.diff65vs55)]),
         ) +
-        `\n  <p class="note">Assumptions for the table: a freelancer with no salary, no dependents, and social insurance premiums at ${PCT}% of income (revenue minus expenses). Income tax is for tax year 2026 and resident tax for fiscal 2027. “White → ¥650,000” is the tax saved compared with a white return.</p>`,
+        `\n  <p class="note">Assumptions for the table: a freelancer with no salary, no dependents, and social insurance premiums at ${PCT}% of income (revenue minus expenses). Income tax is for tax year 2026 and resident tax for fiscal 2027. “White → ¥650,000” is the tax saved compared with a white return.</p>
+  <p>The figures in this table are setsuzei's own calculation, and you can reproduce them on the command line (Node.js 20 or later). ${cliNote} “White → ¥650,000” in the ¥5,000,000 row:</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(blueCmd.flags, "en"))} --json</code> → in <code>measures.blueReturn.options</code>, the entry with <code>level</code> 65 has <code>savingVsCurrent.total</code> ${num(blueCmd.s65)}</li>
+  </ul>`,
       faqs: [
         {
           q: "How much is the difference between ¥650,000 and ¥550,000 in tax?",
@@ -492,13 +541,15 @@ function medicalPageEn(): PageEn {
   const r500 = rows.find((r) => r.income === 5_000_000);
   if (!low || !r500) throw new Error("medical example rows are missing");
   const selfDeduction = MEDICAL_SELF_EXAMPLE - data.medical.selfMedication.floor;
+  const medicalCmd = medicalCommand();
   return {
     kind: "medical",
     title: "Medical expense deduction or self-medication: which saves more tax in Japan? (2026) | setsuzei",
     h1: "Medical expense deduction or the self-medication tax system: which saves you more tax?",
     short: "Medical expenses vs self-medication",
     description:
-      "Compare Japan's deduction for medical expenses (the part above ¥100,000) with the self-medication tax system (eligible over-the-counter medicines above ¥12,000) on your own income, for tax year 2026. Shows the tax under each, the lower threshold for incomes under ¥2 million, and where it goes on the tax return. Nothing you enter is sent anywhere.",
+      `Japan's medical expense deduction (bills above ¥100,000, or 5% of income under ¥2 million) vs self-medication (medicines above ¥12,000): with ${yenEn(MEDICAL_SELF_EXAMPLE)} of medicines, the regular deduction wins above ${yenEn(r500.breakEven)} of bills at a ¥5 million income. Nothing you enter is sent anywhere.`,
+    answer: `<strong>The deduction for medical expenses is what you paid, minus reimbursements, minus ¥100,000 (or 5% of your total income if that is under ¥2 million), up to ¥2,000,000. The self-medication deduction is your spending on eligible over-the-counter medicines minus ¥12,000, up to ¥88,000. You choose one; the larger deduction saves more tax.</strong> For a freelancer with an income of ¥5,000,000 and ${yenEn(MEDICAL_SELF_EXAMPLE)} of eligible medicines, the regular deduction wins once medical expenses (after reimbursements) exceed ${yenEn(r500.breakEven)} (assumptions as in <a href="#quick">the table below</a>).`,
     lead: "Japan has two ways to deduct health spending from income, and you can use only one of them. The regular deduction for medical expenses covers what you paid above ¥100,000 (less if your income is low); the self-medication tax system covers eligible over-the-counter medicines above ¥12,000, if you had a health check or similar during the year. Enter both amounts to see the deduction and the tax under each.",
     form: businessForm(
       "medical",
@@ -521,12 +572,17 @@ function medicalPageEn(): PageEn {
   </ul>`,
     examplesTitle: "Examples",
     examples:
+      `<h3 id="quick">Quick table: threshold and break-even by income</h3>\n  ` +
       table(
         `Threshold by income, and where the regular deduction beats self-medication (eligible medicines ${yenEn(MEDICAL_SELF_EXAMPLE)} → ${yenEn(selfDeduction)} deduction), tax year 2026`,
         ["Income (revenue − expenses)", "Total income (after the ¥650,000 blue-return deduction)", "Medical threshold", "Regular deduction wins above", `Tax saved by ${yenEn(MEDICAL_EXAMPLE)} of medical expenses`],
         rows.map((r) => [yenEn(r.income), yenEn(r.totalIncome), yenEn(r.floor), yenEn(r.breakEven), yenEn(r.saving)]),
       ) +
-      `\n  <p class="note">${esc(EXAMPLE_NOTE)} “Regular deduction wins above” is the medical spending (after reimbursements) at which the regular deduction exceeds the ${yenEn(selfDeduction)} self-medication deduction. Equal deductions give equal tax.</p>`,
+      `\n  <p class="note">${esc(EXAMPLE_NOTE)} “Regular deduction wins above” is the medical spending (after reimbursements) at which the regular deduction exceeds the ${yenEn(selfDeduction)} self-medication deduction. Equal deductions give equal tax.</p>
+  <p>The figures in this table are setsuzei's own calculation, and you can reproduce them on the command line (Node.js 20 or later). The CLI prints its report in Japanese, so add <code>--json</code> and read the field named below. “Tax saved by ${yenEn(MEDICAL_EXAMPLE)} of medical expenses” in the ¥5,000,000 row:</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(medicalCmd.flags, "en"))} --json</code> → <code>deductionDetails.medical.saving.total</code> is ${num(medicalCmd.saving)}</li>
+  </ul>`,
     faqs: [
       {
         q: "Can I use both?",
@@ -558,13 +614,16 @@ function filingPageEn(): PageEn {
   const r = calculate(FILING_EXAMPLE, { locale: "en" });
   const rowsOf = (sheet: string): string[][] =>
     r.filing.entries.filter((e) => e.sheet === sheet).map((e) => [`${e.field ?? ""} ${e.label}`.trim(), e.amount === null ? (e.field === "㊾" ? "(not calculated)" : "(not an amount)") : yenEn(e.amount), e.note]);
+  const b = filingFields();
+  const payable = filingPayable();
   return {
     kind: "filing",
-    title: "Where to write each amount on Japan's tax return (確定申告書), tax year 2026 | setsuzei",
+    title: "Japan tax return (確定申告書) box numbers for the 2026 form | setsuzei",
     h1: "Which box on the Japanese tax return? Your amounts on pages 1 and 2 of the 2026 final return",
     short: "Tax return boxes (pages 1 and 2)",
     description:
-      "Enter your revenue, expenses, social insurance, furusato nozei, medical expenses and life insurance premiums to see which box of Japan's final income tax return (確定申告書, pages 1 and 2, draft form for tax year 2026) each amount goes in, with the box number as printed. Nothing you enter is sent anywhere.",
+      `Japan's tax return (確定申告書), 2026 draft form: furusato nozei goes in box ${b.donation}, iDeCo in ${b.mutual}, medical expenses in ${b.medical}, social insurance in ${b.social}. Enter your amounts to get the figure for each box on pages 1 and 2. Nothing you enter is sent anywhere.`,
+    answer: `<strong>On page 1 of the draft final return for tax year 2026, a freelancer's revenue goes in box ${b.revenue}, business income in ${b.income}, the deduction for social insurance premiums in ${b.social}, iDeCo and Small Business Mutual Aid contributions in ${b.mutual}, the life insurance deduction in ${b.life}, the medical expense deduction in ${b.medical} and furusato nozei (the deduction for donations) in ${b.donation}.</strong> Taxable income is box ${b.taxable} and the tax due is ${b.payable}. The details, such as insurance by type and who you donated to, go on page 2 (<a href="#quick">table below</a>).`,
     lead: "The final tax return (確定申告書, kakutei shinkokusho) is printed in Japanese, and its boxes are identified by circled numbers such as ① and ㉘. Enter your figures to get, for each box number on the draft form for tax year 2026 published by the National Tax Agency, the amount to write and what it means in English. Use it when filling in a paper return or checking one made with e-Tax.",
     form: businessForm(
       "filing",
@@ -591,12 +650,45 @@ function filingPageEn(): PageEn {
   </ul>`,
     examplesTitle: "Example: a freelancer with an income of ¥5 million",
     examples:
+      `<h3 id="quick">Quick table: what goes in which box</h3>\n  ` +
+      table(
+        "By item: which box of the final return (tax year 2026 draft) it goes in",
+        ["Item", "Box on page 1", "How, and what goes on page 2"],
+        [
+          ["Business revenue", `${b.revenue} (income in ${b.income})`, "Copy it from your blue-return financial statement (white return: the income and expense statement)"],
+          ["Salary", `${b.salary} (income in ${b.salaryIncome})`, "For example, employees with a side business. Use the gross pay box on your withholding slip"],
+          ["Blue-return deduction", "The “other” section", `Write it in the box named 青色申告特別控除額 (${b.income} is after the deduction). It also goes on the profit and loss statement of the blue-return financial statement`],
+          ["Social insurance premiums", b.social, `Section ${b.social}: the amount paid, by type`],
+          ["iDeCo, Small Business Mutual Aid", b.mutual, `Section ${b.mutual}: the type and the contributions`],
+          ["Life insurance premiums", b.life, `Section ${b.life}: the premiums, by category`],
+          ["Exemption for a spouse", b.spouse, "The family section: name, My Number, date of birth and so on"],
+          ["Exemption for dependents", b.dependents, "The family section: name, My Number, date of birth and so on"],
+          ["Basic exemption", b.basic, "(nothing to write)"],
+          ["Medical expenses", b.medical, "For self-medication, write 1 in the box marked 区分 on page 1. Attach the statement for the one you choose"],
+          ["Furusato nozei", b.donation, `Page 1 takes the total donated − ¥2,000. Section ${b.donation}: who you donated to and how much; in the resident tax section, the total under 都道府県、市区町村への寄附（特例控除対象）`],
+          ["Taxable income", b.taxable, "(nothing to write)"],
+          ["Tax due", b.payable, "(nothing to write)"],
+        ],
+      ) +
+      `\n  <p class="note">Box numbers and names are those on the National Tax Agency's draft final return for tax year 2026 (${src("form2026")}). The calculator above and the example below show only the items you enter, with amounts.</p>\n  ` +
       `<p>Assumptions: revenue ¥5,000,000, no expenses, the ¥650,000 blue-return deduction, social insurance ¥750,000, iDeCo ${yenEn(276_000)}, furusato nozei ¥50,000, medical expenses ¥150,000, life insurance (new contract) ¥80,000, no dependents.</p>\n  ` +
       table("Page 1 (第一表), tax year 2026 draft", ["Box (as printed)", "Amount", "What it is"], rowsOf("first")) +
       "\n  " +
       table("Page 2 (第二表), tax year 2026 draft", ["Box (as printed)", "Amount", "What it is"], [...rowsOf("second"), ...rowsOf("resident")]) +
-      `\n  <p class="note">㊿ assumes no tax was withheld (㊾). The blue-return deduction (${yenEn(r.baseline.blueDeductionApplied)}) goes on the profit and loss statement of the blue-return financial statement, and ① is after it.</p>`,
+      `\n  <p class="note">㊿ assumes no tax was withheld (㊾). The blue-return deduction (${yenEn(r.baseline.blueDeductionApplied)}) goes on the profit and loss statement of the blue-return financial statement, and ① is after it.</p>
+  <p>This example is setsuzei's own calculation, and you can reproduce it on the command line (Node.js 20 or later). The CLI prints its report in Japanese, so add <code>--json</code> and read the field named below. The tax due, box ${b.payable}:</p>
+  <ul class="commands">
+    <li><code>${esc(commandLine(FILING_COMMAND_FLAGS, "en"))} --json</code> → in <code>filing.entries</code>, the entry with <code>field</code> ${b.payable} has <code>amount</code> ${num(payable)}</li>
+  </ul>`,
     faqs: [
+      {
+        q: "Where do iDeCo and Small Business Mutual Aid contributions go?",
+        a: `Write the total you paid during the year in box ${b.mutual} on page 1. In section ${b.mutual} on page 2, write the type (個人型確定拠出年金 for iDeCo, 小規模企業共済 for Small Business Mutual Aid) and the contributions for each. Take the amounts from the payment certificate (小規模企業共済等掛金払込証明書) that arrives near year-end. The contributions are deducted in full (${src("mutual")}; ${src("form2026")}).`,
+      },
+      {
+        q: "Where does the medical expense deduction go?",
+        a: `In box ${b.medical} (医療費) on page 1, write the deduction: medical expenses, minus reimbursements, minus ¥100,000 (or 5% of your total income if that is under ¥2 million). It is not the amount you paid (${src("medical")}). If you choose self-medication, the deduction goes in the same box and you write 1 in the box marked 区分 (${src("tebikiMedical")}). <a href="../${EN_SLUG.medical}/">The medical expenses page</a> compares the two.`,
+      },
       {
         q: "Do I file both page 1 and page 2?",
         a: `Yes. Page 1 (第一表) has revenue, income, deductions and tax; page 2 (第二表) has the details: insurance by type, who you donated to, your family, and the resident tax section. From tax year 2026 the carbon copy is no longer included (${src("form2026")}).`,
@@ -646,11 +738,11 @@ function furusatoYearPageEn(): PageEn {
 
   return {
     kind: "furusato-year",
-    title: "Is your furusato nozei limit lower for 2026? Compare it with 2025 | setsuzei",
+    title: "Furusato nozei limit 2026 by salary: table and comparison with 2025 | setsuzei",
     h1: "Is your furusato nozei limit lower for 2026? Compare it with 2025",
     short: "Furusato nozei limit: 2025 vs 2026",
     description:
-      "Furusato nozei (hometown tax) donation limits for tax year 2026 (donations made in 2026) by salary and family, compared with tax year 2025. The higher basic exemption lowers the limit only in some income bands; for most people it is unchanged. With the legal basis. Nothing you enter is sent anywhere.",
+      `Furusato nozei (hometown tax) limit for 2026: about ${yenEn(quickAt(5_000_000))} on a ¥5 million salary and ${yenEn(quickAt(7_000_000))} on ¥7 million, single. Table by salary and family. Versus 2025 the limit is lower only in some income bands; for most people it is unchanged. Nothing you enter is sent anywhere.`,
     answer: `<strong>For tax year 2026 (donations from January to December 2026) the furusato nozei limit for a single person is about ${yenEn(quickAt(3_000_000))} on a ¥3,000,000 salary, ${yenEn(quickAt(5_000_000))} on ¥5,000,000, ${yenEn(quickAt(7_000_000))} on ¥7,000,000 and ${yenEn(quickAt(10_000_000))} on ¥10,000,000.</strong> These assume social insurance premiums at ${PCT}% of salary; a dependent spouse or dependents lower the limit (<a href="#quick">table by family</a>).`,
     lead: `For tax year 2026 (donations made during 2026) the limit is lower than for 2025 in some income bands, because the basic exemption for income tax went up. For most people it is unchanged, and at the same income it goes up for no one. For example, a single person with a ¥5,000,000 salary goes from ${yenEn(p.limit)} to ${yenEn(c.limit)}, while at ¥6,000,000 it stays at ${yenEn(c600.current.limit)} (assuming social insurance at ${PCT}% of salary). Enter your income to see both years and the reason for any change.`,
     form: `<fieldset>
@@ -907,6 +999,11 @@ ${jsonLd(breadcrumbLd)}
     ${p.sources.map((key) => `<li>${src(key)}</li>`).join("\n    ")}
   </ul>
   <p class="note">Every number was checked against a primary source and is kept in a <a href="${REPO_URL}/blob/main/src/data/2026.ts" rel="noopener">data file with the source URLs</a>. The assumptions, and what is not calculated, are in the <a href="${REPO_URL}/blob/main/README.en.md" rel="noopener">README</a>. English terms follow the NTA's English income tax guide where it has one. Last reviewed: ${reviewedOn(p.kind)}.</p>
+</section>
+
+<section>
+  <h2>Use the same calculation from the CLI or an MCP server</h2>
+  <p>The calculation engine behind this page is open source (MIT License); the code and tests are on <a href="${REPO_URL}" rel="noopener">GitHub (ozko00/setsuzei)</a>. Besides the browser, the same calculation runs on the command line (<code>npx setsuzei</code>, Node.js 20 or later) and as an MCP server (<code>setsuzei mcp</code>) that AI agents such as Claude can call. The calculation runs on your own computer. Setup is in the <a href="${REPO_URL}/blob/main/README.en.md#add-it-to-your-agent" rel="noopener">README, “Add it to your agent”</a>.</p>
 </section>
 
 <nav class="related" aria-label="Other calculators">
