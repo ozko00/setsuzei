@@ -695,7 +695,7 @@ function filingPageEn(): PageEn {
       },
       {
         q: "Where does furusato nozei go?",
-        a: `The deduction for donations (total donated − ¥2,000) goes in box ㉙ on page 1, and the municipalities and amounts in the donations section on page 2. Also write the total in “都道府県、市区町村への寄附（特例控除対象）” in the resident tax section on page 2; without it, the special portion of the resident tax credit is not applied (${src("furusatoNta")}; ${src("furusatoMic")}).`,
+        a: `The deduction for donations (total donated − ¥2,000) goes in box ㉙ on page 1, and the municipalities and amounts in the donations section on page 2. Also write the total in “都道府県、市区町村への寄附（特例控除対象）” in the resident tax section on page 2; without it, the credit may not be applied to your resident tax (${src("furusatoNta")}; ${src("furusatoMic")}).`,
       },
       {
         q: "How do I keep resident tax on side income off my salary?",
