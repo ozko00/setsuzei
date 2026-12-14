@@ -43,7 +43,7 @@
     "node": ">=20"
   },
   "config": {
-    "npmPinned": "0.6.1"
+    "npmPinned": "0.7.0"
   },
   "bin": {
     "setsuzei": "dist/cli.js"
