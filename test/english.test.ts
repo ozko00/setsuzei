@@ -126,7 +126,7 @@ describe("英語版: 計算コアは、言語を変えても数字が変わら�
     const seen = new Set<string>();
     for (const input of INPUTS) for (const text of texts(calculate(input, { locale: "en" }))) seen.add(text);
     const en = CORE_MESSAGES.en;
-    const fixed = Object.entries(en).filter(([key, value]) => typeof value === "string" && !/^(flag|cmp|input|not|spouse|dependents|blueLevels|blueForMisc|incomeType|incomeAdjustmentBool|dependentUnder23Bool|lifeLabel|pensionLabel|unknown)/.test(key));
+    const fixed = Object.entries(en).filter(([key, value]) => typeof value === "string" && !/^(flag|cmp|input|not|spouse|dependents|blueLevels|blueForMisc|incomeType|incomeAdjustmentBool|dependentUnder23Bool|lifeLabel|pensionLabel|unknown|yearInteger)/.test(key));
     const missed = fixed.filter(([, value]) => !seen.has(value as string)).map(([key]) => key);
     assert.deepEqual(missed, [], "英語の文面のうち、テストの入力で一度も出ていないもの");
   });

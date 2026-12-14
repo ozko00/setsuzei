@@ -1,5 +1,6 @@
 import { sourcesFurusatoComparison } from "./2025-furusato.js";
 import { sources2026, taxYear2026 } from "./2026.js";
+import { SOURCE_TITLES_EN } from "./sources-en.js";
 const years = new Map([
     // 令和 7 年分との上限の比較（compareFurusatoLimit）で根拠にした資料も、出典の一覧に含める
     [2026, { data: taxYear2026, sources: [...sources2026, ...sourcesFurusatoComparison] }],
@@ -18,8 +19,15 @@ export function getTaxYear(year = DEFAULT_YEAR) {
     }
     return entry.data;
 }
-/** 年分の税制データの出典一覧を返す。 */
-export function getSources(year = DEFAULT_YEAR) {
+/**
+ * 年分の税制データの出典一覧を返す。
+ * locale を "en" にすると、題名を英語の呼び名にする（リンク先は日本語のページなので「(Japanese only)」と添える）。URL と並び順は同じ。
+ */
+export function getSources(year = DEFAULT_YEAR, locale = "ja") {
     getTaxYear(year);
-    return years.get(year)?.sources ?? [];
+    const sources = years.get(year)?.sources ?? [];
+    if (locale !== "en")
+        return sources;
+    // 英語の呼び名がまだない出典は、日本語の題名のまま返す（抜けがないことはテストで確かめている）
+    return sources.map((s) => ({ title: `${SOURCE_TITLES_EN[s.url] ?? s.title} (Japanese only)`, url: s.url }));
 }

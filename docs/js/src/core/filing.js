@@ -25,7 +25,8 @@ export function filingGuide(r) {
     const t = m().filing;
     const entries = [];
     const add = (sheet, field, label, amount, note) => {
-        entries.push({ sheet, field, label, amount, note });
+        // label は申告書に印刷されている名前。英語のときは、英語の呼び名のあとに印刷されている名前を添える
+        entries.push({ sheet, field, label: t.boxLabel(label), amount, note });
     };
     // --- 第一表: 収入金額等・所得金額等 ---
     const hasBusiness = n.businessRevenue > 0 || n.businessExpenses > 0;

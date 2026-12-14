@@ -29,6 +29,7 @@ const INSTRUCTIONS =
   "Estimates Japanese income tax and resident tax for freelancers and side-job workers (tax year 2026 / Reiwa 8) and the effect of year-end measures " +
   "(furusato nozei, iDeCo, Small Business Mutual Aid, blue-return deduction). Do not do the tax arithmetic yourself: call the tools with the user's figures " +
   "(annual amounts in whole yen) and report the returned numbers as they are. Always tell the user the result is an estimate (meta.disclaimer). " +
+  'Every tool takes an optional `lang` ("ja" default, or "en"): pass "en" when the user reads English, and notes, warnings and the disclaimer come back in English with the same numbers. ' +
   "Everything runs locally; no data leaves the machine.";
 /** 一覧は版ごとに変わらないので、長めに覚えてよい */
 const CACHE = { ttlMs: 3_600_000, cacheScope: "public" } as const;

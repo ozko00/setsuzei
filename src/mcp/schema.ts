@@ -20,6 +20,17 @@ const list = (items: JsonSchema, description?: string): JsonSchema => ({ type: "
 const nullable = (schema: JsonSchema): JsonSchema => ({ anyOf: [schema, { type: "null" }] });
 const BLUE = { type: "string", enum: ["none", "10", "55", "65"] } as const;
 
+/** 結果の言語（どのツールにも付く省略可能な引数）。計算コアの入力ではないので、ツールが受け取ったところで外す */
+export const langSchema: JsonSchema = {
+  type: "string",
+  enum: ["ja", "en"],
+  default: "ja",
+  description:
+    'Language of the text in the result: notes, warnings, disclaimer, assumptions, source titles and input errors. "ja" (default) = Japanese, "en" = English. ' +
+    "Pass \"en\" when the user reads English. The numbers are identical in both; only the text changes. " +
+    "In English, tax return box names keep the Japanese name printed on the form in brackets, so the user can find the box.",
+};
+
 /** 入力（TaxInput）。金額はすべて年額・円・0 以上の整数。省略した項目は 0（なし）。 */
 export const taxInputSchema: JsonSchema = {
   type: "object",
@@ -156,7 +167,7 @@ const taxEstimate = obj(
   "Estimated tax for one scenario.",
 );
 
-const notes = list(text(), "Explanations and caveats, in Japanese");
+const notes = list(text(), "Explanations and caveats, in the language set by `lang` (Japanese by default)");
 
 const furusatoMeasure = obj({
   limit: amount("Annual donation limit at which the out-of-pocket cost stays at about 2,000 yen (includes donations already made). 0 when no limit can be given"),
@@ -283,7 +294,7 @@ const filingGuideSchema = obj(
       obj({
         sheet: { type: "string", enum: ["first", "second", "blue", "resident"], description: "first = 第一表, second = 第二表, resident = 第二表 住民税・事業税に関する事項, blue = 青色申告決算書" },
         field: nullable(text("Box number as printed, e.g. ㉘")),
-        label: text("Box name as printed on the form (Japanese)"),
+        label: text("Box name as printed on the form (Japanese). With lang \"en\": an English name followed by the printed Japanese name in brackets"),
         amount: nullable(amount("Amount to write. null when the box is not an amount (a choice or details)")),
         note: text(),
       }),
@@ -297,8 +308,8 @@ const filingGuideSchema = obj(
 /** calculate() の結果（SetsuzeiResult）と同じ形 */
 export const resultSchema: JsonSchema = obj({
   year: amount(),
-  label: text("Tax year label, e.g. 令和8年分"),
-  residentTaxLabel: text("Fiscal year of the resident tax, e.g. 令和9年度"),
+  label: text("Tax year label, e.g. 令和8年分 (lang \"en\": tax year 2026 (Reiwa 8))"),
+  residentTaxLabel: text("Fiscal year of the resident tax, e.g. 令和9年度 (lang \"en\": fiscal 2027)"),
   input: normalizedInput,
   baseline: taxEstimate,
   measures: obj({
@@ -312,7 +323,7 @@ export const resultSchema: JsonSchema = obj({
   }),
   deductionDetails: obj({ medical: medicalDetail, lifeInsurance: lifeDetail }),
   filing: filingGuideSchema,
-  warnings: list(text(), "Warnings that depend on the input, in Japanese"),
+  warnings: list(text(), "Warnings that depend on the input, in the language set by `lang`"),
   disclaimer: text(),
 });
 
@@ -348,10 +359,10 @@ export const metaSchema: JsonSchema = obj(
     engine: obj({ name: text(), version: text() }),
     taxYear: amount(),
     estimate: { type: "boolean", const: true, description: "Always true: the figures are estimates, not a tax determination" },
-    disclaimer: text("Must be passed on to the user"),
-    assumptions: list(text(), "Simplifying assumptions behind the figures, in Japanese"),
-    notCalculated: list(text(), "What the engine does not calculate, in Japanese"),
-    sources: list(source, "Primary sources (National Tax Agency, ministries, statutes) the rates and thresholds were checked against"),
+    disclaimer: text("Must be passed on to the user. In the language set by `lang`"),
+    assumptions: list(text(), "Simplifying assumptions behind the figures, in the language set by `lang`"),
+    notCalculated: list(text(), "What the engine does not calculate, in the language set by `lang`"),
+    sources: list(source, "Primary sources (National Tax Agency, ministries, statutes) the rates and thresholds were checked against. The pages are in Japanese; with lang \"en\" the titles are in English"),
   },
   [],
   "Estimate notice, assumptions and primary sources. Always present.",
@@ -371,7 +382,7 @@ export const outputSchemas = {
   comparison: obj({ comparison: comparisonSchema, meta: metaSchema }),
   validation: obj({
     valid: { type: "boolean" },
-    issues: list(text(), "One message per problem, in Japanese, prefixed with the field name"),
+    issues: list(text(), "One message per problem, in the language set by `lang`, prefixed with the field name"),
     normalized: nullable(validatedInput),
     meta: metaSchema,
   }),

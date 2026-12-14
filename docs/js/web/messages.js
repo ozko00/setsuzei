@@ -6,7 +6,7 @@
  *   用語は国税庁の英語の手引きの言い方（blue return、final tax return など）と、英語圏の利用者が
  *   ふだん使う言い方（furusato nozei、resident tax、iDeCo）に合わせる。金額は円のまま（¥）。
  */
-import { GLOSSARY } from "../src/cli/format.js";
+import { GLOSSARY, GLOSSARY_EN } from "../src/cli/format.js";
 const yenJa = (n) => `${n.toLocaleString("ja-JP")} 円`;
 const yenEn = (n) => `¥${n.toLocaleString("en-US")}`;
 const people = (n) => (n === 1 ? "1 person" : `${n} people`);
@@ -340,21 +340,7 @@ const en = {
     nhiOption: (label, levy) => `${label} (${yenEn(levy)})`,
     usedTitle: "Figures used",
     glossaryTitle: "Terms",
-    glossary: [
-        ["Income (shotoku)", "Revenue minus expenses. For a salary, pay minus the employment income deduction. “Total income” is the sum of these"],
-        ["Deductions and exemptions (kojo)", "Amounts taken off your income before tax is worked out: social insurance premiums, pension contributions, family members and so on"],
-        ["Taxable income", "Income minus deductions. Income tax is this amount times the rate for its bracket (5% to 45%)"],
-        [
-            "Resident tax (juminzei)",
-            "Local tax paid to your city and prefecture, billed from the following June. NTA's English guide calls it “inhabitant tax”. The income-based part is 10% of taxable income; the per-person part is a flat amount of about ¥5,000",
-        ],
-        [
-            "Business income and miscellaneous income",
-            "Income from work you run as an ongoing business (with an opening notice filed and books kept) is business income (jigyo shotoku). Side income that does not amount to that is miscellaneous income (zatsu shotoku), which cannot use the blue-return deduction",
-        ],
-        ["Final tax return (kakutei shinkoku)", "The yearly income tax return, filed between February 16 and March 15 of the following year at the tax office or online with e-Tax"],
-        ["Blue return (aoiro shinkoku)", "A return type for business owners who keep proper books, approved in advance by the tax office. It gives a special deduction of up to ¥650,000. Everyone else files a “white return”"],
-    ],
+    glossary: GLOSSARY_EN,
     actionField: (name, label) => `${name}: ${label}`,
     split: (total, incomeTax, residentTax) => `${yenEn(total)} (income tax ${yenEn(incomeTax)}, resident tax ${yenEn(residentTax)})`,
     planLead: (payment, saving, several) => `Pay ${yenEn(payment)}${several ? " in total" : ""} by December 31 and your tax goes down by about ${yenEn(saving)}.`,

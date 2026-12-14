@@ -2,16 +2,18 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { calculate } from "./core/calculate.js";
+import { isLocale, setLocale, type Locale } from "./core/messages.js";
 import type { TaxInput } from "./core/types.js";
 import { InputError, validateInput } from "./core/validate.js";
 import { flagsToInput, INPUT_BOOLEAN_FLAGS, INPUT_STRING_FLAGS, issueWithFlagName } from "./cli/flags.js";
 import { formatResult } from "./cli/format.js";
 import { askInteractively } from "./cli/interactive.js";
+import { cliMessages, type CliMessages } from "./cli/messages.js";
 import { DEFAULT_YEAR, getSources, supportedYears } from "./data/index.js";
 import { runStdioServer } from "./mcp/server.js";
 import { VERSION } from "./version.js";
 
-const HELP = `setsuzei ${VERSION}
+const HELP_JA = `setsuzei ${VERSION}
 年末までに、あと何をすればいくら税金が減るかを概算します（令和8年分・フリーランス / 副業向け）。
 
 使い方:
@@ -80,6 +82,7 @@ const HELP = `setsuzei ${VERSION}
   --json                         JSON で出力（確定申告書の欄の対応表 filing を含む）
   --filing                       確定申告書（第一表・第二表）のどの欄に書くかの表も出す
   --sources                      根拠にした一次情報の一覧を表示
+  --lang ja|en                   結果・エラー・このヘルプの言語（既定 ja）。en にしても数字は変わらない
   -i, --interactive              対話形式で入力
   -h, --help                     このヘルプ
   -v, --version                  バージョン
@@ -92,13 +95,112 @@ const HELP = `setsuzei ${VERSION}
 結果は概算です。税理士や税務署・市区町村の判断に代わるものではありません。
 `;
 
-const STRING_FLAGS = [...INPUT_STRING_FLAGS, "input"] as const;
+const HELP_EN = `setsuzei ${VERSION}
+Estimates how much tax you can still save before year-end in Japan (tax year 2026 / Reiwa 8, for freelancers and side-job workers).
+
+Usage:
+  setsuzei --lang en               answer questions interactively
+  setsuzei --lang en [options]     give the figures as flags
+  setsuzei --lang en --input FILE  read a JSON file (- for standard input). Flags given as well take priority
+  setsuzei mcp                     start as an MCP server (stdio), so an AI agent can call the calculation as tools
+
+Amounts are in yen, for the whole year. 6000000, 6,000,000, 6m and 750k are all accepted.
+
+Income:
+  --salary AMOUNT                salary before deductions (the 支払金額 box of your withholding slip, projected for the year)
+  --revenue AMOUNT               freelance or side-business revenue
+  --expenses AMOUNT              its business expenses
+  --misc                         treat the revenue as miscellaneous income (default: business income)
+  --blue none|10|55|65           special deduction for blue returns you expect (default none = white return;
+                                 10 / 55 / 65 = 100,000 / 550,000 / 650,000 yen)
+
+Deductions from income:
+  --social-insurance AMOUNT      social insurance premiums (National Health Insurance, National Pension, amounts taken from salary)
+  --ideco-paid AMOUNT            iDeCo contributions (expected total by year-end)
+  --kyosai-paid AMOUNT           Small Business Mutual Aid contributions (expected total by year-end)
+  --furusato-paid AMOUNT         furusato nozei already donated
+  --other-deductions AMOUNT      other deductions in total (earthquake insurance and so on; medical expenses and
+                                 life insurance premiums have their own flags below)
+  --other-deductions-resident AMOUNT   the same total for resident tax (default: same as for income tax)
+
+Medical expenses (the regular deduction or the self-medication tax system, whichever leaves less tax):
+  --medical AMOUNT               medical expenses paid (for you and family members in the same household)
+  --medical-reimbursed AMOUNT    the part reimbursed by insurance or the high-cost medical care benefit (cap each
+                                 payout at the expense it covers; leave out any excess)
+  --self-medication AMOUNT       spending on medicines eligible for the self-medication tax system (only if you had
+                                 a health check, vaccination or similar this year)
+
+Life insurance premiums (amounts on the insurers' certificates; new contract = 2012 on, old contract = up to 2011):
+  --life-new AMOUNT              general life insurance (new contracts)
+  --life-old AMOUNT              general life insurance (old contracts)
+  --care-medical AMOUNT          medical and long-term care insurance
+  --pension-new AMOUNT           individual pension insurance (new contracts)
+  --pension-old AMOUNT           individual pension insurance (old contracts)
+
+Family:
+  --spouse-income AMOUNT         spouse's total income (only if you have a spouse; 0 if they have no income)
+  --spouse-70                    the spouse is 70 or older
+  --dependents-under16 N         dependents under 16 (no exemption for dependents, but they raise the income level
+                                 below which the income-based part of resident tax is waived)
+  --dependents N                 dependents aged 16 to 18 or 23 to 69
+  --dependents-specific N        dependents aged 19 to 22
+  --dependents-elderly N         dependents aged 70 or older (other than parents or grandparents living with you)
+  --dependents-elderly-cohabiting N    parents or grandparents aged 70 or older living with you
+  --income-adjustment            eligible for the income adjustment deduction (salary above 8,500,000 yen with a
+                                 dependent under 23, including children under 16, or a person with a severe
+                                 disability; set automatically when you give dependents under 16 or aged 19 to 22)
+  --dependent-under23            you have a dependent under 23 (used for the tax year 2026 life insurance rule and the
+                                 income adjustment deduction; set automatically as above)
+
+Conditions for the estimate:
+  --ideco-limit AMOUNT           your annual iDeCo contribution limit (default: assumed from how you work)
+  --ideco-add AMOUNT             how much more you can pay into iDeCo this year. Only when given is iDeCo included in
+                                 the “if you do all of it” total (otherwise it is shown on its own for the room left,
+                                 because the monthly amount can be changed only once a year and whether you can add
+                                 more this year depends on your provider and the date)
+  --kyosai-add AMOUNT            extra Small Business Mutual Aid contribution (default: the room left under the annual limit)
+                                 For both, anything beyond the point where tax stops going down is left out
+  --nhi-rate PERCENT             total income-based rate of your National Health Insurance premium (e.g. 11.5). When
+                                 given, shows how the blue-return level changes next fiscal year's premium (income-based part)
+  --year YEAR                    tax year (calendar year). Supported: ${supportedYears().join(", ")} (default ${DEFAULT_YEAR})
+
+Output:
+  --json                         print JSON (includes filing, the table of tax return boxes)
+  --filing                       also show which box of the final tax return (pages 1 and 2) each amount goes in
+  --sources                      list the primary sources behind the numbers
+  --lang ja|en                   language of the result, errors and this help (default ja). The numbers are the same in both
+  -i, --interactive              answer questions interactively
+  -h, --help                     this help
+  -v, --version                  version
+
+Examples:
+  setsuzei --lang en --revenue 8m --expenses 1.5m --blue 65 --social-insurance 900k
+  setsuzei --lang en --salary 6m --revenue 1.2m --expenses 200k --misc --social-insurance 880k --json
+  setsuzei --lang en --revenue 8m --expenses 1.5m --blue 65 --social-insurance 900k --medical 150k --life-new 80k --filing
+
+The result is an estimate. It does not replace the judgment of a tax accountant (zeirishi), the tax office or your city office.
+`;
+
+const STRING_FLAGS = [...INPUT_STRING_FLAGS, "input", "lang"] as const;
 const BOOLEAN_FLAGS = [...INPUT_BOOLEAN_FLAGS, "json", "filing", "sources", "interactive", "help", "version"] as const;
 
 type Flags = Partial<Record<(typeof STRING_FLAGS)[number], string>> &
   Partial<Record<(typeof BOOLEAN_FLAGS)[number], boolean>>;
 
-function parseFlags(argv: readonly string[]): Flags {
+/**
+ * `--lang` を、ほかのオプションを読む前に取り出す（オプションの読み違いのエラーも、その言語で出すため）。
+ * 指定がなければ日本語。知らない値は、あとで parseFlags のあとにエラーにする。
+ */
+function langOf(argv: readonly string[]): string | undefined {
+  let value: string | undefined;
+  for (const [i, arg] of argv.entries()) {
+    if (arg === "--lang") value = argv[i + 1];
+    else if (arg.startsWith("--lang=")) value = arg.slice("--lang=".length);
+  }
+  return value;
+}
+
+function parseFlags(argv: readonly string[], t: CliMessages): Flags {
   const options: Record<string, { type: "string" | "boolean"; short?: string }> = {};
   for (const name of STRING_FLAGS) options[name] = { type: "string" };
   for (const name of BOOLEAN_FLAGS) options[name] = { type: "boolean" };
@@ -111,49 +213,44 @@ function parseFlags(argv: readonly string[]): Flags {
     if (!arg.startsWith("--") || next === undefined) continue;
     if (!(STRING_FLAGS as readonly string[]).includes(arg.slice(2))) continue;
     if (/^[-−ー－]\s*[0-9０-９.,，]/.test(next)) {
-      throw new InputError([`${arg}: 0 以上の値で指定してください（受け取った値: ${JSON.stringify(next)}）`]);
+      throw new InputError([t.negativeValue(arg, next)]);
     }
   }
   try {
     return parseArgs({ args: [...argv], options, strict: true, allowPositionals: false }).values as Flags;
   } catch (error) {
-    throw new InputError([`${describeParseError(error)}（--help で使い方を表示）`]);
+    throw new InputError([t.seeHelp(describeParseError(error, t))]);
   }
 }
 
-/** Node の parseArgs のエラー（英語）を日本語にする。 */
-function describeParseError(error: unknown): string {
+/** Node の parseArgs のエラー（英語）を、利用者の言語の決まった文面にする。 */
+function describeParseError(error: unknown, t: CliMessages): string {
   const message = error instanceof Error ? error.message : String(error);
   const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
   const option = /'(-{1,2}[^\s'=<]+)/.exec(message)?.[1];
-  if (code === "ERR_PARSE_ARGS_UNKNOWN_OPTION" && option) return `${option}: 知らないオプションです`;
+  if (code === "ERR_PARSE_ARGS_UNKNOWN_OPTION" && option) return t.unknownOption(option);
   if (code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" && option) {
-    return /does not take an argument/.test(message)
-      ? `${option}: 値を取らないオプションです`
-      : `${option}: 値を指定してください`;
+    return /does not take an argument/.test(message) ? t.optionTakesNoValue(option) : t.optionNeedsValue(option);
   }
-  if (code === "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL") {
-    const value = /'([^']*)'/.exec(message)?.[1];
-    return `オプションの付いていない値は指定できません${value === undefined ? "" : `（${JSON.stringify(value)}）`}`;
-  }
-  return `オプションを読めません（${message}）`;
+  if (code === "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL") return t.unexpectedPositional(/'([^']*)'/.exec(message)?.[1]);
+  return t.unreadableOptions(message);
 }
 
-function readJsonInput(path: string): Record<string, unknown> {
+function readJsonInput(path: string, t: CliMessages): Record<string, unknown> {
   let text: string;
   try {
     text = readFileSync(path === "-" ? 0 : path, "utf8");
   } catch (error) {
-    throw new InputError([`--input: ${path} を読めません（${error instanceof Error ? error.message : String(error)}）`]);
+    throw new InputError([t.inputUnreadable(path, error instanceof Error ? error.message : String(error))]);
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new InputError([`--input: JSON として読めません（${error instanceof Error ? error.message : String(error)}）`]);
+    throw new InputError([t.inputNotJson(error instanceof Error ? error.message : String(error))]);
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new InputError(["--input: JSON オブジェクトを指定してください"]);
+    throw new InputError([t.inputNotObject]);
   }
   return parsed as Record<string, unknown>;
 }
@@ -161,7 +258,8 @@ function readJsonInput(path: string): Record<string, unknown> {
 async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === "mcp") {
     if (argv.length > 1) {
-      process.stderr.write("setsuzei mcp: オプションはありません（標準入出力で MCP のメッセージをやり取りします）\n");
+      // MCP のツールの結果の言語は、起動のオプションではなく、ツールの引数 lang で呼び出しごとに決める
+      process.stderr.write(`${cliMessages(isLocale(langOf(argv)) ? (langOf(argv) as Locale) : "ja").mcpNoOptions}\n`);
       return 2;
     }
     // 標準出力には MCP のメッセージだけを書く。標準入力が閉じたら終わる
@@ -169,10 +267,16 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   const wantsJson = argv.includes("--json");
+  // 結果・エラー・ヘルプの言語。1 回の実行は 1 つの言語で終わるので、プロセス全体で切り替える
+  const requested = langOf(argv);
+  const locale: Locale = isLocale(requested) ? requested : "ja";
+  setLocale(locale);
+  const t = cliMessages(locale);
   try {
-    const flags = parseFlags(argv);
+    const flags = parseFlags(argv, t);
+    if (flags.lang !== undefined && !isLocale(flags.lang)) throw new InputError([t.langFlag(flags.lang)]);
     if (flags.help) {
-      process.stdout.write(HELP);
+      process.stdout.write(locale === "en" ? HELP_EN : HELP_JA);
       return 0;
     }
     if (flags.version) {
@@ -182,7 +286,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const fromFlags = flagsToInput(flags);
     if (flags.sources) {
       const year = typeof fromFlags["year"] === "number" ? fromFlags["year"] : DEFAULT_YEAR;
-      const sources = getSources(year);
+      const sources = getSources(year, locale);
       process.stdout.write(
         flags.json
           ? `${JSON.stringify({ year, sources }, null, 2)}\n`
@@ -194,21 +298,19 @@ async function main(argv: readonly string[]): Promise<number> {
     let input: TaxInput;
     const hasInputFlags = Object.keys(fromFlags).some((key) => key !== "year");
     if (flags.input !== undefined) {
-      input = validateInput({ ...readJsonInput(flags.input), ...fromFlags });
+      input = validateInput({ ...readJsonInput(flags.input, t), ...fromFlags });
     } else if (hasInputFlags && !flags.interactive) {
       input = validateInput(fromFlags);
     } else if (flags.interactive || (process.stdin.isTTY && process.stdout.isTTY)) {
-      const answers = await askInteractively(process.stdin, process.stderr);
+      const answers = await askInteractively(process.stdin, process.stderr, t);
       input = validateInput({ ...answers, ...fromFlags });
     } else {
-      throw new InputError([
-        "入力がありません。--revenue などのフラグか --input FILE（標準入力は --input -）で指定してください（--help で使い方を表示）",
-      ]);
+      throw new InputError([t.noInput]);
     }
 
     const result = calculate(input);
     process.stdout.write(
-      flags.json ? `${JSON.stringify({ version: VERSION, ...result }, null, 2)}\n` : `${formatResult(result, VERSION, { filing: flags.filing === true })}\n`,
+      flags.json ? `${JSON.stringify({ version: VERSION, ...result }, null, 2)}\n` : `${formatResult(result, VERSION, { filing: flags.filing === true, locale })}\n`,
     );
     return 0;
   } catch (error) {
@@ -222,7 +324,7 @@ async function main(argv: readonly string[]): Promise<number> {
       const issues = shown instanceof InputError ? shown.issues : [message];
       process.stderr.write(`${JSON.stringify({ error: { message, issues } }, null, 2)}\n`);
     } else {
-      process.stderr.write(`${known ? message : `予期しないエラー: ${message}`}\n`);
+      process.stderr.write(`${known ? message : t.unexpectedError(message)}\n`);
     }
     return known ? 2 : 1;
   }

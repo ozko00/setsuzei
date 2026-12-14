@@ -672,9 +672,9 @@ function filingPageEn(): PageEn {
       ) +
       `\n  <p class="note">Box numbers and names are those on the National Tax Agency's draft final return for tax year 2026 (${src("form2026")}). The calculator above and the example below show only the items you enter, with amounts.</p>\n  ` +
       `<p>Assumptions: revenue ¥5,000,000, no expenses, the ¥650,000 blue-return deduction, social insurance ¥750,000, iDeCo ${yenEn(276_000)}, furusato nozei ¥50,000, medical expenses ¥150,000, life insurance (new contract) ¥80,000, no dependents.</p>\n  ` +
-      table("Page 1 (第一表), tax year 2026 draft", ["Box (as printed)", "Amount", "What it is"], rowsOf("first")) +
+      table("Page 1 (第一表), tax year 2026 draft", ["Box (printed name in brackets)", "Amount", "What it is"], rowsOf("first")) +
       "\n  " +
-      table("Page 2 (第二表), tax year 2026 draft", ["Box (as printed)", "Amount", "What it is"], [...rowsOf("second"), ...rowsOf("resident")]) +
+      table("Page 2 (第二表), tax year 2026 draft", ["Box (printed name in brackets)", "Amount", "What it is"], [...rowsOf("second"), ...rowsOf("resident")]) +
       `\n  <p class="note">㊿ assumes no tax was withheld (㊾). The blue-return deduction (${yenEn(r.baseline.blueDeductionApplied)}) goes on the profit and loss statement of the blue-return financial statement, and ① is after it.</p>
   <p>This example is setsuzei's own calculation, and you can reproduce it on the command line (Node.js 20 or later). The CLI prints its report in Japanese, so add <code>--json</code> and read the field named below. The tax due, box ${b.payable}:</p>
   <ul class="commands">

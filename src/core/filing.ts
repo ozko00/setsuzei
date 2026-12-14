@@ -28,7 +28,8 @@ export function filingGuide(r: Omit<SetsuzeiResult, "filing">): FilingGuide {
   const t = m().filing;
   const entries: FilingEntry[] = [];
   const add = (sheet: FilingEntry["sheet"], field: string | null, label: string, amount: number | null, note: string): void => {
-    entries.push({ sheet, field, label, amount, note });
+    // label は申告書に印刷されている名前。英語のときは、英語の呼び名のあとに印刷されている名前を添える
+    entries.push({ sheet, field, label: t.boxLabel(label), amount, note });
   };
 
   // --- 第一表: 収入金額等・所得金額等 ---
