@@ -32,7 +32,9 @@ const SNAPSHOT = new URL("test/snapshots/ja-output.json", root);
 type Json = Record<string, any>;
 
 /** 版の番号は版を上げるたびに変わるので、印に置き換えて比べる */
-const unversioned = (text: string): string => text.split(VERSION).join("<VERSION>");
+/** 版番号と、Node の版で文面が変わる JSON.parse のエラー文を、決まった印に置き換える */
+const unversioned = (text: string): string =>
+  text.split(VERSION).join("<VERSION>").replace(/JSON として読めません（.*）/g, "JSON として読めません（<JSON.parse のエラー文>）");
 
 function run(args: readonly string[], stdin = ""): { code: number | null; stdout: string; stderr: string } {
   const r = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", input: stdin });

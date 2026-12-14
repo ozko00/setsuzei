@@ -88,7 +88,7 @@
     "error-input-file": {
       "code": 2,
       "stdout": "",
-      "stderr": "入力に誤りがあります:\n  - --input: JSON として読めません（Expected property name or '}' in JSON at position 2 (line 1 column 3)）\n"
+      "stderr": "入力に誤りがあります:\n  - --input: JSON として読めません（<JSON.parse のエラー文>）\n"
     },
     "error-input-key": {
       "code": 2,
