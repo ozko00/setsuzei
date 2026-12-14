@@ -1380,7 +1380,7 @@ browserTest("英語版の説明ページ 7 枚: はじめの例で、日本語�
   for (const [ja, en] of PAGE_PAIRS) {
     await page.goto(`${server.base}en/${en}/`);
     const enView = await page.evaluate(NUMBERS);
-    // 確定申告書の欄の名前（.filing-box）は、申告書に印刷されているとおり日本語で出す
+    // 確定申告書の欄の名前（.filing-box）は、英語の呼び名のあとに、申告書に印刷されている日本語名を [] で添える
     const text = await page.evaluate('(() => { const main = document.querySelector("main").cloneNode(true); for (const el of main.querySelectorAll(".filing-box")) el.remove(); document.body.append(main); const t = main.innerText; main.remove(); return t; })()');
     assert.equal(enView.lang, "en");
     assert.ok(enView.rows.length >= 4, `${en}: 結果が出ていません`);
@@ -1446,11 +1446,20 @@ browserTest("トップ: 医療費・生命保険料を入れると、税額と�
   await page.click("#filing > summary");
   assert.equal(await page.evaluate('document.querySelector("#filing ul.filing").checkVisibility()'), true);
 
-  // 英語版も同じ数字。欄の名前は日本語のまま、説明は英語
+  // 英語版も同じ数字。欄の名前は「英語の呼び名 [申告書に印刷されている日本語名]」、説明は英語
   await page.goto(EN_TOP());
   await fillTop(page, values);
   const en = await page.evaluate(READ);
-  assert.deepEqual(en.filing.map(([box, amount]) => [box, amount.replace(/[^\d,]/g, "")]), view.filing.map(([box, amount]) => [box, amount.replace(/[^\d,]/g, "")]));
+  const printedBox = ([box, amount], i) => {
+    const printed = box.match(/\[([^\]]+)\]$/)?.[1];
+    assert.ok(printed, `英語版の欄名に、印刷されている日本語名がありません: ${box}`);
+    const jaBox = view.filing[i][0];
+    const field = jaBox.slice(0, jaBox.length - printed.length);
+    assert.ok(box.startsWith(field) && /[A-Za-z]{3,}/.test(box.slice(field.length, -printed.length - 2)), `英語版の欄名に、英語の呼び名がありません: ${box}`);
+    return [`${field}${printed}`, amount.replace(/[^\d,]/g, "")];
+  };
+  assert.equal(en.filing.length, view.filing.length);
+  assert.deepEqual(en.filing.map(printedBox), view.filing.map(([box, amount]) => [box, amount.replace(/[^\d,]/g, "")]));
   const notes = await page.evaluate('Array.from(document.querySelectorAll("ul.filing li .sub")).map((e) => e.textContent)');
   assert.ok(notes.length > 10 && notes.every((n) => /[A-Za-z]{4,}/.test(n)));
 

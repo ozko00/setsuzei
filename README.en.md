@@ -95,16 +95,16 @@ Keep the version (`@0.6.1`). The `mcp` subcommand exists from 0.4.0, and without
 
 - Inputs are annual amounts in whole yen (integers). Unknown fields and non-integer amounts are rejected with a message the model can act on.
 - Every result has `meta`: `estimate: true`, the disclaimer, the assumptions, what is not calculated, and the sources.
-- Notes and warnings inside the result are in Japanese (the CLI and the MCP tools have no English output yet; the library and the browser version do).
+- Notes and warnings inside the result are in Japanese by default. Every tool takes `lang: "en"` to return them in English: see [English output](#english-output).
 - Protocol: supports the current MCP revision (2026-07-28, per-request metadata and `server/discover`) and the earlier handshake-based revisions (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05). Tools only; no resources, prompts or sampling.
 - Checked with Claude Code, the official MCP Inspector (CLI) and the client of the official TypeScript SDK. **Not checked with Claude Desktop**; the configuration above is the standard form.
 
 ### Agent Skill
 
-[`skills/setsuzei/SKILL.md`](skills/setsuzei/SKILL.md) teaches an agent to ask for the figures it needs, run the CLI, and explain the result without doing arithmetic itself (instructions are in Japanese).
+[`skills/setsuzei-en/SKILL.md`](skills/setsuzei-en/SKILL.md) teaches an agent to ask for the figures it needs, call the tools (or run the CLI) with English output, and explain the result without doing arithmetic itself. [`skills/setsuzei/SKILL.md`](skills/setsuzei/SKILL.md) is the same skill written in Japanese, for users who write in Japanese.
 
 ```sh
-mkdir -p ~/.claude/skills && cp -r skills/setsuzei ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -r skills/setsuzei-en skills/setsuzei ~/.claude/skills/
 ```
 
 ### CLI
@@ -113,7 +113,7 @@ mkdir -p ~/.claude/skills && cp -r skills/setsuzei ~/.claude/skills/
 npx setsuzei --revenue 8000000 --expenses 1500000 --blue 65 --social-insurance 900000 --json
 ```
 
-`--json` prints the same structure the MCP tool returns in `result`. Add `--filing` to the text output to print which box of the final tax return each amount goes in; `--medical`, `--self-medication` and `--life-new` / `--life-old` / `--care-medical` / `--pension-new` / `--pension-old` take medical expenses and life insurance premiums. Run `npx setsuzei --help` for all flags (help text is in Japanese). Amounts accept `8,000,000`, `8m`, `750k`, `¥8,000,000` and Japanese notation such as `800万`.
+`--json` prints the same structure the MCP tool returns in `result`. Add `--filing` to the text output to print which box of the final tax return each amount goes in; `--medical`, `--self-medication` and `--life-new` / `--life-old` / `--care-medical` / `--pension-new` / `--pension-old` take medical expenses and life insurance premiums. Run `npx setsuzei --help --lang en` for all flags. Amounts accept `8,000,000`, `8m`, `750k`, `¥8,000,000` and Japanese notation such as `800万`.
 
 ### Library
 
@@ -130,6 +130,34 @@ Notes, warnings and input errors are in Japanese by default. Pass `{ locale: "en
 const english = calculate(input, { locale: "en" });
 console.log(english.warnings, english.measures.furusato.notes);
 ```
+
+## English output
+
+Results are in Japanese by default. From 0.7.0, the MCP tools, the CLI and the skill can return them in English; the numbers are identical, only the text changes (covered by tests).
+
+- **MCP tools**: every tool takes an optional `lang` argument, `"ja"` (default) or `"en"`. With `"en"`, the notes, warnings, disclaimer, assumptions, input errors and source titles are in English.
+- **CLI**: add `--lang en`. It switches the table, `--json`, `--filing`, `--sources`, `--help`, the interactive questions and error messages.
+- **Skill**: [`skills/setsuzei-en`](skills/setsuzei-en/SKILL.md) tells the agent to pass `lang: "en"` (or `--lang en`) for users who write in English.
+
+```json
+{ "name": "furusato_nozei_limit", "arguments": { "salaryRevenue": 5000000, "socialInsurance": 750000, "lang": "en" } }
+```
+
+```sh
+npx setsuzei --lang en --revenue 8m --expenses 1.5m --blue 65 --social-insurance 900k --filing
+```
+
+```text
+== Where you stand now ==
+  Business income (after the ¥650,000 special deduction for blue returns)               ¥5,850,000
+  Total income                                                                          ¥5,850,000
+  Taxable income for income tax (20% bracket)                                           ¥4,280,000
+  Income tax + special income tax for reconstruction                                      ¥437,400
+  Resident tax (fiscal 2027, incl. the per-person part and the forest environment tax)    ¥454,500
+  Total tax                                                                               ¥891,900
+```
+
+Tax return boxes are returned as an English name followed by the name printed on the form, for example `㉛ Taxable income (⑫ − ㉚) [課税される所得金額（⑫－㉚）]`, so you can find the box on the Japanese form or in e-Tax. The linked primary sources are Japanese pages; their titles are translated and marked “(Japanese only)”. Terms follow the [English browser version](https://ozko00.github.io/setsuzei/en/).
 
 ## Model alone vs. with the tool (measured)
 

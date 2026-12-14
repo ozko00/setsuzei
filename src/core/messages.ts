@@ -158,6 +158,8 @@ const ja = {
   flagCount: (flag: string, text: string): string => `--${flag}: 人数を整数で指定してください（${JSON.stringify(text)}）`,
   flagSpouse70: "--spouse-70: --spouse-income と一緒に指定してください",
   flagNhiRate: (value: unknown): string => `--nhi-rate: パーセントの数値で指定してください（例: 11.5。受け取った値: ${JSON.stringify(value)}）`,
+  langInvalid: (value: unknown): string => `lang: "ja" か "en" で指定してください（受け取った値: ${JSON.stringify(value)}）`,
+  yearInteger: "year: 年分を西暦の整数で指定してください",
 
   // --- 医療費控除・セルフメディケーション税制 ---
   medNormal: (floor: number, floorMax: number): string =>
@@ -188,6 +190,8 @@ const ja = {
   // --- 確定申告書のどこに書くか ---
   filing: {
     formName: "令和8年分の所得税及び復興特別所得税の確定申告書（案）",
+    /** 申告書に印刷されている欄の名前。日本語ではそのまま */
+    boxLabel: (printed: string): string => printed,
     revenueBusiness: "事業の売上（収入金額）。青色申告決算書（白色は収支内訳書）から書き写します。",
     revenueSalary: "源泉徴収票の「支払金額」。",
     revenueMisc: "副業の売上（業務に係る雑所得の収入金額）。",
@@ -244,6 +248,52 @@ const ja = {
 
 export type CoreMessages = typeof ja;
 
+/**
+ * 確定申告書（第一表・第二表）と青色申告決算書の欄の、英語での呼び名。キーは、申告書に印刷されている名前（src/core/filing.ts の欄の名前）。
+ * 用語は、国税庁の英語の手引きと、/en/ の説明ページの言い方に合わせる。欄を足したら、ここにも足す（テストで抜けを確かめる）。
+ */
+export const FILING_BOX_EN: Readonly<Record<string, string>> = {
+  "収入金額等 事業 営業等": "Revenue: business (sales etc.)",
+  "収入金額等 給与": "Revenue: employment income (salary)",
+  "収入金額等 雑 業務": "Revenue: miscellaneous income (business activities)",
+  "所得金額等 事業 営業等": "Income: business (sales etc.)",
+  "所得金額等 給与": "Income: employment income",
+  "所得金額等 雑 業務": "Income: miscellaneous income (business activities)",
+  "⑦から⑨までの計": "Total of ⑦ to ⑨",
+  "合計（①から⑥までの計＋⑩＋⑪）": "Total income (① to ⑥ + ⑩ + ⑪)",
+  社会保険料: "Deduction for social insurance premiums",
+  小規模企業共済等掛金: "Deduction for small business mutual aid premiums",
+  生命保険料: "Deduction for life insurance premiums",
+  "配偶者（特別）": "Exemption or special exemption for spouses",
+  扶養: "Exemption for dependents",
+  基礎: "Basic exemption",
+  "⑬から㉕までの計": "Total of ⑬ to ㉕",
+  医療費: "Deduction for medical expenses",
+  寄附金: "Deduction for donations",
+  "合計（㉖＋㉗＋㉘＋㉙）": "Total deductions from income (㉖ + ㉗ + ㉘ + ㉙)",
+  "課税される所得金額（⑫－㉚）": "Taxable income (⑫ − ㉚)",
+  "上の㉛に対する税額": "Tax on the taxable income in ㉛",
+  差引所得税額: "Income tax after tax credits",
+  "再差引所得税額（基準所得税額）": "Base income tax",
+  "復興特別所得税額（㊹×2.1%）": "Special income tax for reconstruction (㊹ × 2.1%)",
+  "所得税及び復興特別所得税の額（㊹＋㊺）": "Income tax and special income tax for reconstruction (㊹ + ㊺)",
+  源泉徴収税額: "Tax withheld at source",
+  "申告納税額（㊻－㊼－㊽－㊾）": "Tax due on the return (㊻ − ㊼ − ㊽ − ㊾)",
+  "社会保険料控除（保険料等の種類・支払保険料等の計）": "Deduction for social insurance premiums: type of insurance and total paid",
+  "小規模企業共済等掛金控除（個人型確定拠出年金）": "Deduction for small business mutual aid premiums: iDeCo",
+  "小規模企業共済等掛金控除（小規模企業共済）": "Deduction for small business mutual aid premiums: Small Business Mutual Aid",
+  "生命保険料控除 新生命保険料（支払保険料等の計）": "Deduction for life insurance premiums: new-contract general life insurance, total paid",
+  "生命保険料控除 旧生命保険料（支払保険料等の計）": "Deduction for life insurance premiums: old-contract general life insurance, total paid",
+  "生命保険料控除 新個人年金保険料（支払保険料等の計）": "Deduction for life insurance premiums: new-contract individual pension insurance, total paid",
+  "生命保険料控除 旧個人年金保険料（支払保険料等の計）": "Deduction for life insurance premiums: old-contract individual pension insurance, total paid",
+  "生命保険料控除 介護医療保険料（支払保険料等の計）": "Deduction for life insurance premiums: medical and long-term care insurance, total paid",
+  "寄附金控除に関する事項 寄附金": "Details of the deduction for donations: donations",
+  配偶者や親族に関する事項: "Details of your spouse and relatives",
+  "都道府県、市区町村への寄附（特例控除対象）": "Donations to prefectures and municipalities (eligible for the special credit)",
+  "給与、公的年金等以外の所得に係る住民税の徴収方法": "How resident tax on income other than salary and public pensions is collected",
+  "青色申告特別控除額（損益計算書）": "Special deduction for blue returns (profit and loss statement)",
+};
+
 const en: CoreMessages = {
   yen: yenEn,
   disclaimer:
@@ -262,7 +312,8 @@ const en: CoreMessages = {
     `${yenEn(effective)} was used (${requested ? "you entered" : "room left this year:"} ${yenEn(additional)}).`,
   idecoLimitEmployee: (monthly: number): string =>
     `The annual limit assumes an employee whose company has no corporate pension (¥${numEn(monthly)} a month). ` +
-    "If your employer has a corporate pension, or you are a public servant, your limit is different: enter it under “iDeCo annual limit”.",
+    "If your employer has a corporate pension, or you are a public servant, your limit is different: enter it as the iDeCo annual limit " +
+    "(CLI: --ideco-limit; JSON and MCP tools: idecoAnnualLimit; web: “iDeCo annual limit”).",
   idecoLimitSelfEmployed: (monthly: number): string =>
     `The annual limit assumes a Category 1 insured person of the National Pension, which is what freelancers and the self-employed are (¥${numEn(monthly)} a month). ` +
     "National Pension Fund contributions and the additional pension premium count toward the same limit.",
@@ -296,7 +347,8 @@ const en: CoreMessages = {
     "What you have already donated is above the limit after the extra contributions. The excess costs you more out of pocket, so weigh it against the extra contributions.",
   combinedIdecoExcluded:
     "Extra iDeCo contributions are not included in this total: the monthly amount can be changed only once a year, the change takes time, and whether you can add more this year depends on your provider and the date. " +
-    "If you know how much you can still add this year, enter that amount and it will be included.",
+    "If you know how much you can still add this year, enter that amount and it will be included " +
+    "(CLI: --ideco-add; JSON and MCP tools: idecoAdditional; web: “Amount to pay” under iDeCo).",
   combinedWithIdeco: "The total if the remaining iDeCo room can also be paid in this year. Ask your iDeCo provider whether that is still possible.",
 
   furusatoRelief:
@@ -337,7 +389,8 @@ const en: CoreMessages = {
   warnSpouseIncome: "Your spouse's total income is above ¥1.33 million, so no exemption or special exemption for spouses is applied.",
   warnIncomeAdjustment:
     "Your salary is above ¥8.5 million. If you have a dependent under 23 (including children under 16) or a family member with a severe disability, " +
-    "you qualify for an extra deduction (shotoku kingaku chosei kojo) that is not included here. If it applies, tick the box under “Family”.",
+    "you qualify for an extra deduction (shotoku kingaku chosei kojo) that is not included here. If it applies, turn it on " +
+    "(CLI: --income-adjustment; JSON and MCP tools: incomeAdjustment; web: the box under “Family”).",
   warnBlueCapped: "Your business income is smaller than the special deduction for blue returns, so the deduction is limited to your business income.",
   warnLevyExempt: (limit: number): string =>
     `Your total income is at or below the level at which the income-based part of resident tax is waived (${yenEn(limit)}, worked out from the spouse and dependents you entered), so that part is ¥0.`,
@@ -349,7 +402,7 @@ const en: CoreMessages = {
   warnSpecialExempt: (limit: number): string =>
     `People with a disability, minors, widows and single parents pay no resident tax if their total income is ${yenEn(limit)} or less. This estimate does not check for that.`,
   warnUnder16:
-    "If you support children under 16, enter how many under “Family”. " +
+    "If you support children under 16, enter how many (CLI: --dependents-under16; JSON and MCP tools: dependents.under16; web: under “Family”). " +
     "They give no dependent exemption, but they raise the income level below which the income-based part of resident tax is waived.",
 
   cmpYearOnly: (year: number): string => `year: the comparison with tax year 2025 is only available for tax year ${year}`,
@@ -394,6 +447,8 @@ const en: CoreMessages = {
   flagCount: (flag: string, text: string): string => `--${flag}: enter a whole number of people (${JSON.stringify(text)})`,
   flagSpouse70: "--spouse-70: use together with --spouse-income",
   flagNhiRate: (value: unknown): string => `--nhi-rate: enter a percentage as a number, e.g. 11.5 (received: ${JSON.stringify(value)})`,
+  langInvalid: (value: unknown): string => `lang: must be "ja" or "en" (received: ${JSON.stringify(value)})`,
+  yearInteger: "year: enter the tax year as a whole number (calendar year)",
 
   medNormal: (floor: number, floorMax: number): string =>
     `The deduction for medical expenses is “medical expenses paid − amounts reimbursed by insurance and similar − ${yenEn(floor)}”, up to ¥2,000,000. ` +
@@ -423,6 +478,8 @@ const en: CoreMessages = {
 
   filing: {
     formName: "Final income tax return for tax year 2026 (確定申告書, draft form)",
+    // 英語の呼び名のあとに、申告書に印刷されている名前（日本語）を添える。紙の申告書や e-Tax の画面で欄を探せるようにするため
+    boxLabel: (printed: string): string => (FILING_BOX_EN[printed] ? `${FILING_BOX_EN[printed]} [${printed}]` : printed),
     revenueBusiness: "Business revenue. Copy it from your blue-return financial statement (white return: the income and expense statement).",
     revenueSalary: "The “支払金額” box on your withholding slip (源泉徴収票).",
     revenueMisc: "Side-business revenue (miscellaneous income from business activities).",
@@ -486,6 +543,20 @@ let current: Locale = "ja";
 /** いま使っている言語の文面 */
 export function m(): CoreMessages {
   return CORE_MESSAGES[current];
+}
+
+/**
+ * いまの言語を切り替えたままにする（もとに戻さない）。CLI のように、1 回の実行が 1 つの言語で終わるプロセスだけが使う。
+ * ライブラリや MCP のツールからは、withLocale か `calculate(input, { locale })` を使う。
+ */
+export function setLocale(locale: Locale): void {
+  if (!(locale in CORE_MESSAGES)) throw new RangeError(CORE_MESSAGES.ja.langInvalid(locale));
+  current = locale;
+}
+
+/** 値が、対応している言語の名前か */
+export function isLocale(value: unknown): value is Locale {
+  return value === "ja" || value === "en";
 }
 
 /** いま使っている言語 */
