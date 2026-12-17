@@ -8,6 +8,8 @@
 
 **A cited, tested calculation engine so that LLMs don't have to do Japanese tax arithmetic in their heads.** Use it as an MCP server, a CLI, an Agent Skill, or in the browser.
 
+Source, issues and docs: https://github.com/ozko00/setsuzei — if setsuzei is useful to you, a star helps other people find it.
+
 **Quick start** (Node.js 20 or later)
 
 ```sh
